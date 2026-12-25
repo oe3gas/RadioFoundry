@@ -21,6 +21,8 @@ CONFIG_FONT_BIG ?= $(CONFIG_FONT_AA)
 DM32_FB_BYTES := $(shell echo $$(( (240 - $(DISPLAY_INSET_LEFT) - $(DISPLAY_INSET_RIGHT) + 1) / 2 * \
 	(320 - $(DISPLAY_INSET_TOP) - $(DISPLAY_INSET_BOTTOM)) )))
 MCU_DEFS += -DGFX_FB_BYTES=$(DM32_FB_BYTES)u
+# The packet TNC (docs/spec/aprs.md 9.2): about 1.4 KB RAM, which the default image has and the maximal one doesn't
+CONFIG_PACKET_TNC ?= $(CONFIG_APRS_RX)
 # VOX reads the microphone level through hal_power_t.mic_level, which this board doesn't have yet
 CONFIG_VOX ?= n
 # The platform's three TCP connections; a fourth costs about 1.4 KB of main RAM. ci's maximal configuration has
@@ -29,7 +31,7 @@ CONFIG_VOX ?= n
 BOARD_UNSUPPORTED += NAND_STORAGE	# the data flash is SPI NOR, GD25Q128 class (docs/spec/hardware-dm32.md 10)
 # SNMP (about 6 KB) follows the IP gateway, so the maximal configuration turns it off here, for YSF's VW and
 # positions: with it the maximal image ran past the 880 KB of code space (the default image keeps SNMP)
-MAXIMAL_VARS := CONFIG_SNMP=n
+MAXIMAL_VARS := CONFIG_SNMP=n CONFIG_PACKET_TNC=n
 # What the hardware can do but this radio's driver or glue doesn't yet (docs/build-config.md, "Unsupported, not
 # written, unconfirmed"): off by default, and off in ci's maximal configuration too
 BOARD_NOT_WRITTEN += VOX	# no hal_power_t.mic_level hook yet

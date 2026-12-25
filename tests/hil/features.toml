@@ -371,6 +371,10 @@ spec = "docs/spec/aprs.md"
 requires = "APRS_RX"
 spec = "docs/spec/aprs.md"
 
+[feature.packet_tnc]
+switch = "PACKET_TNC"
+spec = "docs/spec/aprs.md"
+
 [feature.aprs_igate]
 switch = "APRS_IGATE"
 spec = "docs/spec/aprs.md"

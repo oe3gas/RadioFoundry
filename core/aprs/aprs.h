@@ -71,6 +71,7 @@ typedef struct {
 	bool dmr_udt;		// ETSI UDT location, else Motorola LRRP
 	uint32_t dmr_dst;	// destination ID (private call)
 	bool kiss;		// KISS TNC on the host port
+	bool packet;		// ... transparent: every AX.25 frame both ways, the host's rules (CONFIG_PACKET_TNC; needs kiss)
 	bool to_is;		// our beacons to APRS-IS through the host helper
 	bool rx_on;		// receive on the APRS frequency (boards with a receive path)
 	bool igate;		// RF -> APRS-IS
@@ -185,6 +186,8 @@ typedef struct {
 	uint8_t level;
 	const uint8_t *tones;
 	uint16_t nbits;
+	uint8_t persist;	// CSMA: send in a clear slot with p = (persist + 1) / 256
+	uint16_t slot_ms;	// ... of this length
 } aprs_rf_job_t;
 // The radio core starts it: fills job (tones stay valid until aprs_rf_done). False: nothing after all
 bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms);
@@ -274,6 +277,10 @@ bool aprs_send_message_opts(const char *to, const char *text, uint8_t flags);
 void aprs_set_test_call(const char *call);
 // A KISS data frame (AX.25 without FCS) from the host for RF: checked (our callsign as the source, rate limit)
 bool aprs_host_frame(const uint8_t *frame, size_t n, uint32_t now_ms);
+// A KISS parameter (KISS_CMD_TXDELAY, _PERSIST, _SLOTTIME) from the host: used while the packet TNC is on
+void aprs_host_param(uint8_t cmd, uint8_t value);
+// The packet TNC is in use (its setting and KISS are on)
+bool aprs_packet_on(void);
 // An APRS-IS line from the host helper (KISS SetHardware 'G')
 void aprs_host_is_line(const char *line, size_t n, uint32_t now_ms);
 // KISS-encoded bytes for the host: copies up to max, returns the count (0 = nothing waiting)
@@ -290,6 +297,8 @@ static inline bool aprs_host_frame(const uint8_t *frame, size_t n, uint32_t now_
 	(void)now_ms;
 	return false;
 }
+static inline void aprs_host_param(uint8_t cmd, uint8_t value) { (void)cmd; (void)value; }
+static inline bool aprs_packet_on(void) { return false; }
 static inline void aprs_host_is_line(const char *line, size_t n, uint32_t now_ms) { (void)line; (void)n; (void)now_ms; }
 static inline size_t aprs_host_output(uint8_t *out, size_t max) { (void)out; (void)max; return 0; }
 static inline size_t aprs_host_frame_take(uint8_t *out, size_t max) { (void)out; (void)max; return 0; }

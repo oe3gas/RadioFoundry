@@ -26,6 +26,12 @@
 #define STATION_POS_MS	(24u * 3600000u)
 #define HOST_BURST	3		// KISS frames from the host: a burst of 3, then one per HOST_REFILL_MS
 #define HOST_REFILL_MS	10000u
+#define PACKET_RETRY_MS	500u		// the packet TNC's: the host's AX.25 timers run on
+#define CSMA_PERSIST	63		// p = (63 + 1) / 256 per clear slot
+#define CSMA_SLOT	10		// 10 ms units
+#define KISS_TXDELAY_MIN	5	// 10 ms units, as the setting's range
+#define KISS_TXDELAY_MAX	100
+#define KISS_SLOT_MIN	3		// a radio poll (25 ms) at least
 #define MSG_RETRY_MS	30000u		// message retries at 30, 60, 120 s
 #define MSG_DUP_MS	30000u
 #define IDENT_CHECK_MS	5000u
@@ -33,6 +39,11 @@
 enum { K_BEACON, K_STATUS, K_MSG, K_ACK, K_HOST, K_GATE, K_DIGI };
 
 static uint8_t rf_block(void);
+
+bool aprs_packet_on(void)
+{
+	return CONFIG_PACKET_TNC && aprs_s.cfg.packet && aprs_s.cfg.kiss;
+}
 
 // --- Configuration ---
 
@@ -155,7 +166,7 @@ static void __attribute__((noinline)) take_codeplug(const settings_t *st, const 
 	}
 	if (new_ssid) {
 		if (!keep_ssid) {
-			s->aprs_ssid = cp->ssid;
+			s->aprs_ssid = (uint8_t)((s->aprs_ssid & SETTINGS_APRS_SSID_PACKET) | cp->ssid);
 		}
 		settings_set_aprs_cp_ssid(s, (uint8_t)(cp->ssid + 1u));
 	}
@@ -388,8 +399,15 @@ static void q_commit(size_t len, uint8_t kind)
 // Room for the next frame's data, after its header: 0 when the queue is full
 static size_t q_room(void)
 {
-	size_t left = QUEUE_POOL - aprs_s.q_used;
-	return (aprs_s.qn >= QUEUE_LEN || left <= QUEUE_HDR) ? 0u : left - QUEUE_HDR;
+	size_t pool = QUEUE_POOL, len = QUEUE_LEN;
+#if CONFIG_PACKET_TNC
+	if (aprs_packet_on()) {
+		pool = PACKET_POOL;
+		len = PACKET_LEN;
+	}
+#endif
+	// Used past the end: frames still queued from the packet TNC, just turned off
+	return (aprs_s.qn >= len || aprs_s.q_used + QUEUE_HDR >= pool) ? 0u : pool - aprs_s.q_used - QUEUE_HDR;
 }
 
 // A frame the queue had no room for is lost, except our message: aprs_ax25_service offers it again on the next
@@ -613,6 +631,10 @@ void aprs_ax25_init(uint32_t now_ms)
 {
 	aprs_s.host_tokens = HOST_BURST;
 	aprs_s.host_refill_ms = now_ms;
+#if CONFIG_PACKET_TNC
+	aprs_s.k_persist = CSMA_PERSIST;	// k_txdelay 0: the setting's, until the host sends one
+	aprs_s.k_slot = CSMA_SLOT;
+#endif
 	aprs_s.msg_seq = (uint16_t)(now_ms % 900u);
 }
 
@@ -908,7 +930,7 @@ static void message_in(const ax25_frame_t *f, const aprs_parsed_t *p)
 		memcpy(aprs_s.v.last_msg_from, from, sizeof(aprs_s.v.last_msg_from));
 		aprs_changed();
 	}
-	if (p->msgno[0] != '\0' && aprs_s.block == APRS_OK) {
+	if (p->msgno[0] != '\0' && aprs_s.block == APRS_OK && !aprs_packet_on()) {	// the host's to ack
 		size_t n = aprs_build_ack(from, p->msgno, false, aprs_s.info, sizeof(aprs_s.info));
 		if (n != 0) {
 			queue_frame(K_ACK, aprs_path_text(aprs_s.cfg.path), aprs_s.info, n);
@@ -941,6 +963,13 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	bool ok = ax25_decode(frame, n, &f) && f.control == AX25_CONTROL_UI && f.pid == AX25_PID_NONE;
 	LOCK();
 	aprs_s.now = now_ms;
+	if (!ok && aprs_packet_on() && ax25_control_at(frame, n) != 0) {	// connected mode, other protocols: the host's
+		aprs_s.v.rx_frames++;
+		host_emit(KISS_CMD_DATA, frame, n);
+		aprs_changed();
+		UNLOCK();
+		return;
+	}
 	if (!ok) {
 		aprs_s.v.rx_bad++;
 		UNLOCK();
@@ -960,12 +989,12 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	if (p.type == APRS_T_THIRD_PARTY && aprs_s.me_ok) {
 		third_party_in(&f);
 	}
-	if (aprs_s.cfg.igate && aprs_s.cfg.kiss && aprs_s.me_ok && CONFIG_APRS_IGATE &&
+	if (aprs_s.cfg.igate && !aprs_packet_on() && aprs_s.cfg.kiss && aprs_s.me_ok && CONFIG_APRS_IGATE &&
 	    aprs_igate_rf_to_is(&aprs_s.dedup_gate, &f, &aprs_s.me, now_ms, aprs_s.gate, sizeof(aprs_s.gate)) == APRS_GATE_OK) {
 		host_is_line(aprs_s.gate, strlen(aprs_s.gate));
 		aprs_s.v.igated++;
 	}
-	if (aprs_s.cfg.digi != APRS_DIGI_OFF && aprs_s.me_ok && aprs_s.block == APRS_OK) {
+	if (aprs_s.cfg.digi != APRS_DIGI_OFF && !aprs_packet_on() && aprs_s.me_ok && aprs_s.block == APRS_OK) {
 		ax25_frame_t out;
 		uint8_t buf[AX25_FRAME_MAX];
 		if (aprs_digi(&aprs_s.dedup_digi, &f, &out, &aprs_s.me, aprs_s.cfg.digi, now_ms)) {
@@ -1152,11 +1181,23 @@ bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 		UNLOCK();
 		return false;
 	}
-	uint16_t flags = hdlc_flags_for_ms((uint16_t)(aprs_s.cfg.txdelay * 10u), AFSK_BAUD, MIN_FLAGS);
+	uint8_t txdelay = aprs_s.cfg.txdelay;
+	size_t tones = TONES_BYTES;
+	job->persist = CSMA_PERSIST;
+	job->slot_ms = CSMA_SLOT * 10u;
+#if CONFIG_PACKET_TNC
+	if (aprs_packet_on()) {
+		txdelay = aprs_s.k_txdelay != 0 ? aprs_s.k_txdelay : txdelay;
+		tones = PACKET_TONES;
+		job->persist = aprs_s.k_persist;
+		job->slot_ms = (uint16_t)(aprs_s.k_slot * 10u);
+	}
+#endif
+	uint16_t flags = hdlc_flags_for_ms((uint16_t)(txdelay * 10u), AFSK_BAUD, MIN_FLAGS);
 	hdlc_enc_t e;
 	uint8_t n = 0;
 	for (;;) {
-		hdlc_enc_init(&e, aprs_s.tones, sizeof(aprs_s.tones));
+		hdlc_enc_init(&e, aprs_s.tones, tones);
 		bool ok = hdlc_enc_flags(&e, flags);
 		n = 0;
 		// Frames back to back, one flag between them, as many as fit with the tail. A flag leaves the NRZI level as
@@ -1227,7 +1268,7 @@ void aprs_rf_done(aprs_rf_result_t r, uint32_t now_ms)
 		}
 		aprs_s.q_used = (uint16_t)wr;
 		aprs_s.qn = keep;
-		aprs_s.rf_next_ms = now_ms + RF_RETRY_MS;
+		aprs_s.rf_next_ms = now_ms + (aprs_packet_on() ? PACKET_RETRY_MS : RF_RETRY_MS);
 		aprs_s.rf_wait = true;
 	}
 	aprs_s.taken = 0;
@@ -1436,6 +1477,16 @@ bool aprs_host_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	bool ok = ax25_decode(frame, n, &f) && f.control == AX25_CONTROL_UI;
 	LOCK();
 	aprs_s.v.host_in++;
+	if (aprs_packet_on()) {
+		// Transparent: any frame with a valid address field, as it is. What stays is ours to keep: an amateur
+		// frequency, our callsign set (block), the queue's room
+		ok = ax25_control_at(frame, n) != 0 && aprs_s.block == APRS_OK && queue_raw(K_HOST, frame, n);
+		if (!ok) {
+			aprs_s.v.host_dropped++;
+		}
+		UNLOCK();
+		return ok;
+	}
 	// Station identification: the source must be our callsign (any SSID); the APRS rules (amateur frequency,
 	// callsign) apply as to our own packets; a burst of HOST_BURST, then one per HOST_REFILL_MS
 	ok = ok && aprs_s.cfg.kiss && aprs_s.me_ok && strcmp(f.src.call, aprs_s.me.call) == 0 && aprs_s.host_tokens > 0 &&
@@ -1448,6 +1499,25 @@ bool aprs_host_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	(void)now_ms;
 	UNLOCK();
 	return ok;
+}
+
+void aprs_host_param(uint8_t cmd, uint8_t value)
+{
+#if CONFIG_PACKET_TNC
+	LOCK();
+	if (cmd == KISS_CMD_TXDELAY) {
+		aprs_s.k_txdelay = value < KISS_TXDELAY_MIN ? KISS_TXDELAY_MIN :
+				   value > KISS_TXDELAY_MAX ? KISS_TXDELAY_MAX : value;
+	} else if (cmd == KISS_CMD_PERSIST) {
+		aprs_s.k_persist = value;
+	} else if (cmd == KISS_CMD_SLOTTIME) {
+		aprs_s.k_slot = value < KISS_SLOT_MIN ? KISS_SLOT_MIN : value;
+	}
+	UNLOCK();
+#else
+	(void)cmd;
+	(void)value;
+#endif
 }
 
 void aprs_host_is_line(const char *line, size_t n, uint32_t now_ms)

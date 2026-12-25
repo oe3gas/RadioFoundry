@@ -65,7 +65,9 @@ static __attribute__((noinline)) void cfg_from_settings(const settings_t *s, apr
 	c->to_is = (f2 & SETTINGS_APRS2_TO_IS) != 0;
 	c->mute = (f2 & SETTINGS_APRS2_MUTE) != 0;
 	c->region = s->aprs_region < APRS_REGION_COUNT ? s->aprs_region : APRS_REGION_NA;
-	c->ssid = s->aprs_ssid <= 15 ? s->aprs_ssid : APRS_SSID_DEFAULT;
+	uint8_t ssid = s->aprs_ssid & (uint8_t)~SETTINGS_APRS_SSID_PACKET;
+	c->ssid = ssid <= 15 ? ssid : APRS_SSID_DEFAULT;
+	c->packet = CONFIG_PACKET_TNC && (s->aprs_ssid & SETTINGS_APRS_SSID_PACKET) != 0;
 	c->freq_hz = s->aprs_freq_hz;
 	c->dmr_dst = s->aprs_dmr_dst != 0 && s->aprs_dmr_dst <= 0xFFFFFFu ? s->aprs_dmr_dst : APRS_DMR_DST_DEFAULT;
 	c->interval_s = s->aprs_interval_s;
@@ -102,7 +104,7 @@ static void cfg_to_settings(const aprs_cfg_t *c, settings_t *s)
 				   (c->mute ? SETTINGS_APRS2_MUTE : 0) |
 				   (s->aprs_flags2 & (SETTINGS_APRS2_DMR_GPS | SETTINGS_APRS2_YSF_GPS)));
 	s->aprs_region = c->region;
-	s->aprs_ssid = c->ssid;
+	s->aprs_ssid = (uint8_t)(c->ssid | (c->packet ? SETTINGS_APRS_SSID_PACKET : 0));
 	s->aprs_freq_hz = c->freq_hz;
 	s->aprs_dmr_dst = c->dmr_dst;
 	s->aprs_interval_s = c->interval_s;
@@ -130,7 +132,7 @@ static void apply_cfg(void)
 	const aprs_cfg_t *c = &aprs_s.cfg;
 	aprs_beacon_cfg_t *b = &aprs_s.bcfg;
 	memset(b, 0, sizeof(*b));
-	b->auto_on = c->tx_on;
+	b->auto_on = c->tx_on && !aprs_packet_on();	// a packet TNC sends nothing of its own accord
 	b->interval_s = c->interval_s;
 	b->smart = c->smart;
 	b->fast_kmh = 90;

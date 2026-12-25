@@ -35,8 +35,8 @@ static void view_settings(dl_text_t *t)
 		"set.aprs_power=%u\n", c.boot, c.level, c.txdelay, word(c.via, vias, 3), (unsigned)c.dmr_dst, c.power);
 	dl_text(t, "set.aprs_dmr_udt=%u\nset.aprs_kiss=%u\nset.aprs_rx=%u\nset.aprs_igate=%u\n",
 		c.dmr_udt, c.kiss, c.rx_on, c.igate);
-	dl_text(t, "set.aprs_igate_tx=%u\nset.aprs_digi=%u\nset.aprs_to_is=%u\nset.aprs_mute=%u\n", c.igate_tx, c.digi, c.to_is,
-		c.mute);
+	dl_text(t, "set.aprs_igate_tx=%u\nset.aprs_digi=%u\nset.aprs_to_is=%u\nset.aprs_mute=%u\nset.aprs_packet=%u\n", c.igate_tx, c.digi,
+		c.to_is, c.mute, c.packet);
 }
 
 // The receiver's counters and the newest message, in a section of their own: in the aprs section they outgrew a reply
@@ -169,6 +169,9 @@ static uint8_t set_field(uint8_t field, uint32_t val)
 	case DL_APRS_F_DIGI: c.digi = (uint8_t)val; break;
 	case DL_APRS_F_TO_IS: c.to_is = val != 0; break;
 	case DL_APRS_F_MUTE: c.mute = val != 0; break;
+#if CONFIG_PACKET_TNC
+	case DL_APRS_F_PACKET: c.packet = val != 0; break;
+#endif
 	case DL_APRS_F_POWER:
 		if (val > board.power_count) {
 			return DL_ST_BAD_ARG;

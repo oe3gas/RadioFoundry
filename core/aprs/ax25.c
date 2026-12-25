@@ -181,6 +181,21 @@ bool ax25_decode(const uint8_t *buf, size_t n, ax25_frame_t *f)
 	return f->info_len <= AX25_INFO_MAX;
 }
 
+size_t ax25_control_at(const uint8_t *buf, size_t n)
+{
+	ax25_addr_t a;
+	for (size_t i = 0; i < 2u + AX25_MAX_DIGIS && (i + 1u) * AX25_ADDR_BYTES < n; i++) {
+		const uint8_t *p = buf + i * AX25_ADDR_BYTES;
+		if (!get_addr(p, &a)) {
+			return 0;
+		}
+		if (p[6] & 1u) {	// the last address
+			return i >= 1u ? (i + 1u) * AX25_ADDR_BYTES : 0u;
+		}
+	}
+	return 0;
+}
+
 size_t ax25_to_tnc2(const ax25_frame_t *f, char *out, size_t max)
 {
 	char tmp[12];

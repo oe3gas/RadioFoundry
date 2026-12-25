@@ -17,6 +17,7 @@
 #include "aprs/ax25.h"
 #include "aprs/hdlc.h"
 #include "aprs/kiss.h"
+#include "aprs/aprs_igate.h"
 #include "aprs/afsk.h"
 #include "radio/tx_limit.h"
 #include "codeplug/codeplug_kv.h"	// the settings area fakes
@@ -43,7 +44,7 @@ static struct {
 	uint16_t tone_hz;	// the TX tone in force (0 = the microphone)
 	uint8_t noise_on_aprs;	// noise reading on 144.390 (low = a carrier)
 	// AFSK
-	uint8_t tones[600];
+	uint8_t tones[1100];
 	uint16_t nbits;
 	int starts, stops;
 	uint32_t afsk_end_ms;
@@ -2706,6 +2707,204 @@ static void test_kiss_shared_decoder(void)
 	aprs_host_kiss_end(APRS_KISS_TCP);
 }
 
+#if CONFIG_PACKET_TNC
+// --- The packet TNC (aprs.md 9.2) ---
+
+static uint8_t pk_rx[AX25_FRAME_MAX];	// a frame on the air for the receiver
+static uint16_t pk_rx_len;
+static bool pk_running;
+static bool pk_start(void) { pk_running = true; return true; }
+static void pk_stop(void) { pk_running = false; }
+static uint16_t pk_frame(const uint8_t **f)
+{
+	uint16_t n = pk_rx_len;
+	pk_rx_len = 0;
+	*f = pk_rx;
+	return n;
+}
+
+// An AX.25 frame from src to dst: the control byte(s), then what follows
+static size_t pk_build(uint8_t *out, const char *src, const char *dst, const uint8_t *ctl, size_t nctl, size_t ninfo)
+{
+	ax25_frame_t f;
+	char line[40];
+	snprintf(line, sizeof(line), "%s>%s:", src, dst);
+	CHECK(ax25_from_tnc2(line, strlen(line), &f));
+	f.dst.h = true;
+	size_t n = ax25_encode(&f, out, AX25_FRAME_MAX) - 2u;
+	memcpy(out + n, ctl, nctl);
+	memset(out + n + nctl, 'x', ninfo);
+	return n + nctl + ninfo;
+}
+
+// The frames of the last transmission, raw
+static int pk_sent(uint8_t out[][AX25_FRAME_MAX], size_t *len, int max)
+{
+	static hdlc_dec_t d;
+	int k = 0;
+	hdlc_dec_init(&d);
+	for (uint32_t i = 0; i < hw.nbits; i++) {
+		size_t n = hdlc_dec_bit(&d, hdlc_tone_bit(hw.tones, i));
+		if (n != 0 && k < max) {
+			memcpy(out[k], d.buf, n);
+			len[k++] = n;
+		}
+	}
+	return k;
+}
+
+static bool pk_heard(const uint8_t *f, size_t n)
+{
+	uint8_t buf[2 * AX25_FRAME_MAX], want[2 * AX25_FRAME_MAX];
+	size_t k = kiss_encode(KISS_CMD_DATA, f, n, want, sizeof(want));
+	return aprs_host_output(buf, sizeof(buf)) == k && memcmp(buf, want, k) == 0;
+}
+
+static void test_packet_tnc(void)
+{
+	static const uint8_t sabm[] = { 0x3F }, ua[] = { 0x73 }, rr[] = { 0x11 }, i_mod8[] = { 0x00, 0xF0 },
+			     i_ext[] = { 0x02, 0x04, 0xF0 }, netrom[] = { 0x03, 0xCF };
+	static const struct { const uint8_t *c; size_t n, info; } all[] = { { sabm, 1, 0 }, { ua, 1, 0 }, { rr, 1, 0 },
+		{ i_mod8, 2, 256 }, { i_ext, 3, 256 }, { netrom, 2, 20 } };
+	uint8_t f[AX25_FRAME_MAX], got[8][AX25_FRAME_MAX];
+	size_t len[8];
+	reset();
+	aprs_set_test_call("Q1TST");
+	chan.rx_hz = chan.tx_hz = APRS_HZ;
+	radio_sm_init(&sm, now);
+	aprs_set_test_call("Q1TST");
+	hal_afsk_t rx = { .tx_start = a_tx_start, .tx_busy = a_tx_busy, .tx_stop = a_tx_stop, .rx_start = pk_start,
+			  .rx_stop = pk_stop, .rx_frame = pk_frame };
+	hal_afsk_t was = fake_afsk;
+	fake_afsk = rx;
+	aprs_cfg_t c;
+	aprs_get_cfg(&c);
+	c.kiss = true;
+	c.rx_on = true;
+	c.tx_on = true;
+	c.interval_s = 60;
+	c.digi = APRS_DIGI_WIDE;
+	aprs_set_cfg(&c, now);
+	run(100);
+	CHECK(pk_running && !aprs_packet_on());
+	// Off: connected mode goes neither way
+	size_t n = pk_build(f, "Q1TST", "Q0TEST", sabm, 1, 0);
+	CHECK(n == 15u && !aprs_host_frame(f, n, now));
+	aprs_rx_frame(f, n, now);
+	uint8_t b[8];
+	CHECK(aprs_host_output(b, sizeof(b)) == 0);
+	// On, kept in the settings
+	c.packet = true;
+	c.ssid = 9;
+	aprs_set_cfg(&c, now);
+	aprs_reload();
+	run(100);
+	aprs_get_cfg(&c);
+	CHECK(c.packet && c.ssid == 9 && aprs_packet_on());
+	// Every kind of frame both ways, from any callsign, unchanged
+	for (size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++) {
+		n = pk_build(f, "Q9ABC-3", "Q0TEST-1", all[i].c, all[i].n, all[i].info);
+		int starts = hw.starts;
+		CHECK(aprs_host_frame(f, n, now) && wait_start(starts + 1, 8000));
+		CHECK(pk_sent(got, len, 8) == 1 && len[0] == n && memcmp(got[0], f, n) == 0);
+		wait_idle();
+		memcpy(pk_rx, f, n);
+		pk_rx_len = (uint16_t)n;
+		run(50);
+		CHECK(pk_heard(f, n));
+	}
+	// Garbage in the address field: refused
+	f[0] = 0x02;
+	CHECK(!aprs_host_frame(f, n, now));
+	// A window of four full frames fits, and goes out in two transmissions, in order
+	n = pk_build(f, "Q1TST", "Q0TEST", i_mod8, 2, 256);
+	for (uint8_t i = 0; i < 4; i++) {
+		f[14] = (uint8_t)(i << 1);
+		CHECK(aprs_host_frame(f, n, now));
+	}
+	CHECK(!aprs_host_frame(f, n, now));
+	int next = 0, sends = 0;
+	while (next < 4 && sends < 4 && wait_start(hw.starts + 1, 8000)) {
+		int k = pk_sent(got, len, 8);
+		for (int i = 0; i < k; i++) {
+			CHECK(len[i] == n && got[i][14] == (uint8_t)(next++ << 1));
+		}
+		sends++;
+		wait_idle();
+	}
+	CHECK(next == 4 && sends == 2);
+	// The channel is busy while our frame waits: the receiver goes on decoding, on the same tuning
+	n = pk_build(f, "Q1TST", "Q0TEST", rr, 1, 0);
+	run(50);
+	CHECK(aprs_host_frame(f, n, now));
+	run(50);
+	CHECK(sm.aprs_phase != 0 && pk_running);	// waiting for its slot
+	hw.noise_on_aprs = 5;
+	uint8_t peer[AX25_FRAME_MAX];
+	size_t pn = pk_build(peer, "Q0TEST", "Q1TST", ua, 1, 0);
+	CHECK(pk_running);
+	memcpy(pk_rx, peer, pn);
+	pk_rx_len = (uint16_t)pn;
+	run(100);
+	CHECK(pk_running && pk_heard(peer, pn));
+	// Given up after 10 s, tried again at once, not 15 s later
+	int starts = hw.starts;
+	run(APRS_CSMA_GIVE_UP_MS);
+	CHECK(hw.starts == starts);
+	hw.noise_on_aprs = 120;
+	CHECK(wait_start(starts + 1, 6000));
+	wait_idle();
+	// The host's KISS parameters: TXDELAY 100 ms, then 500 ms; p = 1 with 30 ms slots goes out at once
+	static const uint8_t p1[] = { 0xC0, 1, 10, 0xC0, 0xC0, 2, 255, 0xC0, 0xC0, 3, 1, 0xC0 };
+	static const uint8_t p2[] = { 0xC0, 1, 50, 0xC0 };
+	aprs_host_feed(p1, sizeof(p1), now);
+	CHECK(aprs_host_frame(f, n, now) && wait_start(hw.starts + 1, 250));
+	uint16_t bits = hw.nbits;
+	wait_idle();
+	aprs_host_feed(p2, sizeof(p2), now);
+	CHECK(aprs_host_frame(f, n, now) && wait_start(hw.starts + 1, 250));
+	CHECK(hw.nbits - bits >= 470 && hw.nbits - bits <= 490);	// 400 ms more flags
+	wait_idle();
+	// Nothing of our own accord: no beacon, no digipeating, no ack
+	starts = hw.starts;
+	fixed_position(490583333, -720291667);
+	rx_line("Q0TEST>APRS,WIDE1-1:>digipeat me");
+	rx_line("Q0TEST>APRS::Q1TST-9  :hello{12");
+	run(130000);
+	CHECK(hw.starts == starts && aprs_msg_count() >= 1);
+	// PTT goes first; the frame follows once it is over
+	hw.noise_on_aprs = 5;
+	CHECK(aprs_host_frame(f, n, now));
+	run(200);
+	req(RREQ_PTT, 1);
+	run(500);
+	CHECK(hw.starts == starts);
+	req(RREQ_PTT, 0);
+	hw.noise_on_aprs = 120;
+	CHECK(wait_start(starts + 1, 6000));
+	wait_idle();
+	// Not on an amateur frequency, not without a callsign
+	aprs_get_cfg(&c);
+	c.region = APRS_REGION_CUSTOM;
+	c.freq_hz = 155000000u;
+	aprs_set_cfg(&c, now);
+	run(100);
+	CHECK(!aprs_host_frame(f, n, now));
+	c.region = APRS_REGION_NA;
+	aprs_set_cfg(&c, now);
+	aprs_set_test_call("");
+	run(100);
+	CHECK(!aprs_host_frame(f, n, now));
+	// KISS off turns it off as well
+	aprs_set_test_call("Q1TST");
+	c.kiss = false;
+	aprs_set_cfg(&c, now);
+	run(100);
+	CHECK(!aprs_packet_on() && !aprs_host_frame(f, n, now));
+	fake_afsk = was;
+}
+#endif
+
 int main(void)
 {
 	test_defaults();
@@ -2729,6 +2928,9 @@ int main(void)
 	test_tx_power_own();
 	test_host_kiss_nmea();
 	test_kiss_shared_decoder();
+#if CONFIG_PACKET_TNC
+	test_packet_tnc();
+#endif
 	test_queue_pool();
 	test_messages();
 	test_message_ends_blocked();

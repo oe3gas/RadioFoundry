@@ -21,6 +21,17 @@
 #define QUEUE_POOL	(2u * QUEUE_HDR + AX25_FRAME_MAX + 144u)	// the longest frame, then one of ours: a message
 					// with a 3-hop path is 121 B
 #define TONES_BYTES	512		// one transmission: preamble, frames, tail (4096 symbols, 3.4 s)
+// The packet TNC holds a window of frames (four of 256 B, or more short ones) and sends two long ones in one go
+#if CONFIG_PACKET_TNC
+#define PACKET_LEN	8
+#define PACKET_POOL	(4u * (QUEUE_HDR + AX25_FRAME_MAX))
+#define PACKET_TONES	1024		// 8192 symbols, 6.8 s
+#define QUEUE_BYTES	PACKET_POOL
+#define TONES_MAX	PACKET_TONES
+#else
+#define QUEUE_BYTES	QUEUE_POOL
+#define TONES_MAX	TONES_BYTES
+#endif
 #if CONFIG_APRS_RX
 #define OUT_RING	512		// frames for the host: received frames, iGate lines
 #else
@@ -46,13 +57,13 @@ typedef struct {
 	bool me_ok;
 	uint8_t block;
 	bool cp_writing;	// aprs_to_codeplug runs: the record and its markers in settings may differ for a moment
-	uint8_t q[QUEUE_POOL];	// the queue's frames back to back (QUEUE_HDR each), oldest first
+	uint8_t q[QUEUE_BYTES];	// the queue's frames back to back (QUEUE_HDR each), oldest first
 	uint16_t q_used;
 	uint8_t qn;
 	uint8_t taken;		// frames in the transmission under way
 	uint32_t rf_next_ms;	// no transmission before
 	bool rf_wait;		// the last try was busy or failed: wait for rf_next_ms
-	uint8_t tones[TONES_BYTES];
+	uint8_t tones[TONES_MAX];
 	struct {
 		bool active;
 		char to[AX25_CALL_LEN + 4];
@@ -69,6 +80,9 @@ typedef struct {
 	uint16_t o_left;		// aprs_host_output: bytes of the frame under way still to encode
 	uint8_t o_esc;			// its escape's second byte, still to send (0: none)
 	bool o_mid;			// its closing FEND still to send
+#if CONFIG_PACKET_TNC
+	uint8_t k_txdelay, k_persist, k_slot;	// the host's KISS parameters (10 ms units, p, 10 ms units)
+#endif
 	uint8_t host_tokens;
 	uint32_t host_refill_ms;
 	uint32_t ident_ms;

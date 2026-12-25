@@ -6471,10 +6471,9 @@ void radio_sm_shown_view(const radio_sm_t *sm, radio_view_t *v) { (void)sm; (voi
 // Any user action (PTT, a request) cuts it short and the engine tries again later.
 
 #define APRS_SETTLE_MS		50	// the receiver settles on the APRS frequency before the first carrier check
-#define APRS_SLOT_MS		100	// CSMA slot time
-#define APRS_PERSIST		63	// p = (63 + 1) / 256 per clear slot
 #define APRS_KEYUP_MS		25	// carrier up before the tones (the preamble flags follow)
 #define APRS_SEND_MAX_MS	6000u	// longer than any tone buffer (4096 symbols = 3.4 s)
+#define PACKET_SEND_MAX_MS	8000u	// ... of the packet TNC (8192 symbols = 6.8 s)
 
 static bool aprs_can_start(const radio_sm_t *sm)
 {
@@ -6575,6 +6574,14 @@ static void aprs_rf_abort(radio_sm_t *sm, uint32_t now_ms)
 	aprs_rf_end(sm, APRS_RF_ABORTED, now_ms);
 }
 
+// The packet TNC on its own channel: the receiver is already there, and goes on decoding while the job waits for a clear
+// channel. Whoever holds the channel then may be the station we are connected to
+static bool aprs_stays(const radio_sm_t *sm)
+{
+	return aprs_packet_on() && aprs_rx_listening() && sm->board_mode == RADIO_MODE_FM &&
+	       sm->view.ch.mode == RADIO_MODE_FM && sm->view.ch.rx_hz == sm->aprs_job.hz;
+}
+
 static void aprs_rf_start(radio_sm_t *sm, uint32_t now_ms)
 {
 	static const subtone_t none = { TONE_NONE, 0 };
@@ -6597,7 +6604,9 @@ static void aprs_rf_start(radio_sm_t *sm, uint32_t now_ms)
 	sm->aprs_ms = now_ms;
 	sm->aprs_listen_ms = now_ms;
 	sm->aprs_rand ^= now_ms;
-	board.radio->rx(sm->aprs_job.hz, sm->aprs_job.narrow ? RADIO_BW_12K5 : RADIO_BW_25K, &none);
+	if (!aprs_stays(sm)) {
+		board.radio->rx(sm->aprs_job.hz, sm->aprs_job.narrow ? RADIO_BW_12K5 : RADIO_BW_25K, &none);
+	}
 	outputs(sm);
 	changed(sm);
 }
@@ -6612,7 +6621,7 @@ static void aprs_rf_service(radio_sm_t *sm, const radio_status_t *st, uint32_t n
 			aprs_rf_end(sm, APRS_RF_BUSY, now_ms);
 			return;
 		}
-		if (now_ms - sm->aprs_ms < APRS_SETTLE_MS + APRS_SLOT_MS) {
+		if (now_ms - sm->aprs_ms < (uint32_t)APRS_SETTLE_MS + sm->aprs_job.slot_ms) {
 			return;
 		}
 		sm->aprs_ms = now_ms - APRS_SETTLE_MS;	// the next check a slot later
@@ -6620,7 +6629,7 @@ static void aprs_rf_service(radio_sm_t *sm, const radio_status_t *st, uint32_t n
 			return;		// a carrier: wait
 		}
 		sm->aprs_rand = sm->aprs_rand * 1103515245u + 12345u;
-		if ((sm->aprs_rand >> 24) > APRS_PERSIST) {
+		if ((sm->aprs_rand >> 24) > sm->aprs_job.persist) {
 			return;		// clear, but not our turn this slot
 		}
 		sm->aprs_phase = APRS_RF_KEYUP;		// before tx(): aprs_rf_end unkeys from here on
@@ -6654,7 +6663,7 @@ static void aprs_rf_service(radio_sm_t *sm, const radio_status_t *st, uint32_t n
 	case APRS_RF_SEND:
 		if (!board.afsk->tx_busy()) {
 			aprs_rf_end(sm, APRS_RF_SENT, now_ms);
-		} else if (now_ms - sm->aprs_ms > APRS_SEND_MAX_MS) {
+		} else if (now_ms - sm->aprs_ms > (aprs_packet_on() ? PACKET_SEND_MAX_MS : APRS_SEND_MAX_MS)) {
 			aprs_rf_end(sm, APRS_RF_TIMEOUT, now_ms);
 		}
 		break;
@@ -6683,7 +6692,8 @@ static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
 	memset(&r, 0, sizeof(r));
 #if CONFIG_APRS_AFSK
 	r.can_rf = aprs_can_start(sm);
-	r.fm_rx = sm->aprs_phase == APRS_RF_OFF && sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot &&
+	r.fm_rx = (sm->aprs_phase == APRS_RF_OFF || (sm->aprs_phase == APRS_RF_LISTEN && aprs_stays(sm))) &&
+		  sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot &&
 		  sm->view.state != RS_TX;
 	r.rx_hz = sm->view.ch.rx_hz;
 #endif

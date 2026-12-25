@@ -1010,6 +1010,11 @@ msgid "Mute APRS audio"
 msgstr "APRS静音"
 
 #: core/ui/ui_aprs.c
+msgctxt "APRS_LABEL_PACKET_TNC"
+msgid "Packet TNC"
+msgstr "分组 TNC"
+
+#: core/ui/ui_aprs.c
 msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "USB NMEA"

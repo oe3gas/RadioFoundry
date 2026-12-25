@@ -160,7 +160,7 @@ typedef struct {
 	uint8_t aprs_flags;		// SETTINGS_APRS_* bits
 	uint8_t aprs_flags2;		// SETTINGS_APRS2_* bits
 	uint8_t aprs_region;		// aprs_region_t: the APRS frequency
-	uint8_t aprs_ssid;		// our SSID, 0-15
+	uint8_t aprs_ssid;		// our SSID, 0-15; bit 7 SETTINGS_APRS_SSID_PACKET
 	uint32_t aprs_freq_hz;		// the custom region's frequency
 	int32_t aprs_lat;		// the fixed position, 1e-7 degree (both 0 = not set)
 	int32_t aprs_lon;
@@ -493,6 +493,9 @@ static inline void settings_set_tones_off(settings_t *s, uint8_t off)
 #define SETTINGS_APRS2_DMR_GPS		0x20u	// our position in DMR voice calls (ETSI GPS Info LC, CONFIG_DMR_GPS)
 #define SETTINGS_APRS2_MUTE		0x40u	// the speaker stays off on the APRS frequency (decoding goes on)
 #define SETTINGS_APRS2_YSF_GPS		0x80u	// our position in YSF DN calls (CONFIG_YSF)
+// aprs_ssid bit 7: the KISS TNC is transparent (CONFIG_PACKET_TNC). Firmware without it reads such an SSID as out of
+// range and uses the default SSID
+#define SETTINGS_APRS_SSID_PACKET	0x80u
 // aprs_misc bit 7: the position service's settings are set (core/position: aprs_lat, aprs_lon, aprs_alt_m,
 // aprs_pos_src, the ambiguity, SETTINGS_APRS2_DMR_GPS and _YSF_GPS). They are also taken when aprs_stored is 1
 #define SETTINGS_APRS_MISC_POSITION	0x80u

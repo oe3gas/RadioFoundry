@@ -16,12 +16,10 @@ For the firmware itself, its features and the supported radios, read the [RadioF
 
 | Extension | What it is for | Status |
 |---|---|---|
-| Packet TNC | Connected-mode AX.25 at 1200 baud: the radio passes every AX.25 frame between the air and a computer over KISS, for programs such as [TinyBox](https://github.com/oe3gas/tinybox). RadioFoundry's own KISS TNC is limited to APRS frames. | In development |
+| Packet TNC | Connected-mode AX.25 at 1200 baud: the radio passes every AX.25 frame between the air and a computer over KISS, for programs such as [TinyBox](https://github.com/oe3gas/tinybox). RadioFoundry's own KISS TNC is limited to APRS frames. | Test version. Works on a DM-32UV, on the air with a TinyBox as the other station; other stations and programs have not been tested |
 | AXUDP over DMR | AX.25 frames in UDP packets, carried by RadioFoundry's IP over DMR | Idea |
 | SSTV | Slow-scan television pictures over FM | Idea |
 | GUST | The [GUST](https://github.com/oe3gas/gust) digital mode, sent as tones over FM | Idea |
-
-None of these extensions has been tested on a radio, and none is in this fork's `main` branch yet.
 
 ## Radio
 
@@ -30,8 +28,12 @@ also work on other radios with suitable hardware, but nobody has checked that he
 
 ## Installing
 
-This fork has no releases. The [web installer](https://radiofoundry.org/flash/index.html) installs the original
-RadioFoundry, without these extensions. To try an extension, build its branch yourself:
+Test versions are on the [releases page](https://github.com/oe3gas/RadioFoundry/releases) when one is published, each
+with the firmware, the flashing tool for Windows and a guide. They update a DM-32UV that already runs RadioFoundry: install
+that first with the [web installer](https://radiofoundry.org/flash/index.html). The web installer's **Update** puts the
+original RadioFoundry back, without these extensions.
+
+To build an extension yourself:
 
 1. Back up the radio first, as the [installation guide](../docs/user/02-installing.md) describes.
 2. Install the compiler for the DM-32UV ([building](../docs/dev/building.md)).
@@ -49,6 +51,7 @@ You are responsible for what you transmit. Use these extensions only on frequenc
 - Each extension has its own branch and pull request, so it can be offered to RadioFoundry separately.
 - Extensions follow RadioFoundry's [contribution rules](../docs/dev/contributing.md) and
   [clean-room rules](../docs/CLEANROOM.md). No code comes from GPL firmware.
+- The fork's name on the radio's About page and its maintainers (`FORK_MAINTAINERS`) are only in the fork too.
 - This page belongs only to the fork and stays out of anything offered to the original. It is in `.github/`, where
   GitHub shows it in place of the original `README.md`, which stays unchanged.
 

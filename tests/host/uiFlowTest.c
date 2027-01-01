@@ -2914,13 +2914,84 @@ static int check_satellite_path_endpoint_colors(void)
 
 #if CONFIG_PACKET_TNC
 // The APRS page of a build with the packet TNC, which has a row more: these flows only (uiFlowTestPacket)
+#if CONFIG_PACKET_FIRST
+// A packet radio first (aprs.md 9.4): the VFO, and four rows in the main menu
+static const flow_t packet_flows[] = {
+	{ "F the main menu", "aprs:packet", "ok", "screen=hub shows=Packet_radio shows=APRS shows=Tools shows=Settings hides=Contacts hides=Zones "
+	  "hides=Messages hides=Recent hides=Channels", 1, false },
+	{ "F settings is the last row", "aprs:packet", "ok 4", "screen=settings", 2, false },
+	{ "F packet radio, without its APRS and TNC rows", "aprs:packet", "ok 1 up",
+	  "screen=packet shows=Stations_heard hides=Packet_TNC hides=APRS", 3, false },
+	{ "F APRS, without the switches that are always on", "aprs:packet", "ok 2", "screen=aprs hides=Packet_TNC hides=KISS", 2, false },
+	{ "F Tools has neither", "aprs:packet", "ok 3", "screen=tools hides=Packet_radio hides=APRS", 2, false },
+	{ "F # on Home", "aprs:packet", "ctx", "screen=packet", 1, false },
+	{ "F a digit on Home types a frequency", "aprs:packet", "1", "screen=home vfo=1", 1, false },
+	{ "F connect from the main menu", "aprs:packet packetpeer", "ok 1 2 1", "screen=packet-terminal shows=Calling", 4, false },
+};
+#else
 static const flow_t packet_flows[] = {
 	{ "P packet off says nothing", "", "ok 6 8", "screen=aprs hides=Packet_on hides=Packet:", 3, false },
 	{ "P the packet channel", "aprs:packet", "ok 6 8", "screen=aprs shows=Packet_on_144.95", 3, false },
 	{ "P a channel that can't send packets", "aprs:packetdmr", "ok 6 8", "screen=aprs shows=Packet:_pick", 3, false },
 	{ "P a packet radio station heard", "aprs:packet", "ok 6 8 up up up up ok", "screen=aprs-heard shows=Q4WABC-15_PR",
 	  8, false },
+#if CONFIG_PACKET_TERM
+	// Packet radio without a computer (aprs.md 9.3). Tools' last row; # on Home while the packet TNC is on
+	{ "T the overview from Tools", "aprs:packet", "ok 6 up ok",
+	  "screen=packet shows=Q0SIM-7_on_144.95 shows=Not_connected shows=Terminal", 4, false },
+	{ "T # on an FM channel's Home", "aprs:packet down", "ctx", "screen=packet", 1, false },
+	{ "T # on Home with the packet TNC off", "down", "ctx", "screen=home", 1, false },
+	{ "T a channel that can't send packets", "aprs:packetdmr down ctx", "2 1", "screen=packet-connect toast=Packet:_pick", 2,
+	  false },
+	{ "T heard stations to connect to", "aprs:packet down ctx", "2", "screen=packet-connect shows=Q4WABC-15 shows=Type_a", 1, false },
+	{ "T the last station first", "aprs:packet packetpeer down ctx", "2 1", "screen=packet-terminal shows=Q9BOX-8 shows=Calling",
+	  2, false },
+	{ "T a typed callsign", "aprs:packet down ctx 2 2", "7 7 7 wait:1200 long:9 wait:1200 2 2 ok",
+	  "screen=packet-terminal shows=Calling", 8, false },
+	{ "T not a callsign", "aprs:packet down ctx 2 2", "7 ok", "screen=packet-connect toast=Not_a_callsign", 2, false },
+	{ "T nobody answers", "aprs:packet packetpeer down ctx 2 1", "packetno", "screen=packet-terminal shows=No_answer", 0, false },
+	{ "T connected", "aprs:packet packetpeer down ctx 2 1", "packetup",
+	  "screen=packet-terminal shows=Connected shows=2_new", 0, false },
+	{ "T connected while on another page", "aprs:packet packetpeer down ctx 2 1 back", "packetup",
+	  "screen=packet toast=Q9BOX-8:_Connected", 0, false },
+	{ "T * has the commands", "aprs:packet packetpeer down ctx 2 1 packetup", "quick", "screen=packet-menu shows=List_my_mail",
+	  1, false },
+	{ "T * closes them", "aprs:packet packetpeer down ctx 2 1 packetup", "quick quick", "screen=packet-terminal", 2, false },
+	{ "T a command from the menu", "aprs:packet packetpeer down ctx 2 1 packetup", "quick 1", "screen=packet-terminal shows=LM",
+	  2, false },
+	{ "T its digit without the menu", "aprs:packet packetpeer down ctx 2 1 packetup", "4", "screen=packet-terminal shows=RM",
+	  1, false },
+	{ "T a mail picked from the list", "aprs:packet packetpeer down ctx 2 1 packetup packetmail", "3",
+	  "screen=packet-pick shows=12_Q1ABC shows=11_Q3XYZ", 1, false },
+	{ "T ... and read", "aprs:packet packetpeer down ctx 2 1 packetup packetmail", "3 down ok",
+	  "screen=packet-terminal shows=R_11", 3, false },
+	{ "T ... or typed", "aprs:packet packetpeer down ctx 2 1 packetup", "3 ok 4 2 ok", "screen=packet-terminal shows=R_42",
+	  5, false },
+	{ "T a mail's addressee", "aprs:packet packetpeer down ctx 2 1 packetup", "6 7 7 long:1 2 ok",
+	  "screen=packet-terminal shows=SP_Q1A", 6, false },
+	{ "T a typed line", "aprs:packet packetpeer down ctx 2 1 packetup", "ok 4 4 long:1 quick ok",
+	  "screen=packet-terminal shows=h", 6, false },
+	{ "T an empty line isn't sent", "aprs:packet packetpeer down ctx 2 1 packetup", "ok ok", "screen=packet-terminal", 2, false },
+	{ "T a long text shows its end", "aprs:packet packetpeer down ctx 2 1 packetup", "packetlong",
+	  "screen=packet-terminal shows=number_40 hides=number_2_", 0, false },
+	{ "T ... and scrolls", "aprs:packet packetpeer down ctx 2 1 packetup packetlong", "up up up",
+	  "screen=packet-terminal hides=number_40", 3, false },
+	{ "T ... staying put when more comes", "aprs:packet packetpeer down ctx 2 1 packetup packetlong", "up up packetmail",
+	  "screen=packet-terminal hides=Direwolf", 2, false },
+	{ "T disconnect", "aprs:packet packetpeer down ctx 2 1 packetup", "0", "screen=packet-terminal shows=Disconnected", 1, false },
+	{ "T disconnect from the overview", "aprs:packet packetpeer down ctx 2 1 packetup back", "2",
+	  "screen=packet shows=Connect_to", 1, false },
+	{ "T the station ends it", "aprs:packet packetpeer down ctx 2 1 packetup", "packetbye",
+	  "screen=packet-terminal shows=The_station_disconnected", 0, false },
+	{ "T a command without a connection", "aprs:packet down ctx 1", "1", "screen=packet-terminal toast=Not_connected", 1, false },
+	{ "T OK without a connection", "aprs:packet down ctx 1", "ok", "screen=packet-connect", 1, false },
+	{ "T the monitor", "aprs:packet down ctx", "3", "screen=packet-monitor shows=Q9BOX-8>Q0SIM-7 shows=RR_2 shows=I_1/1", 1, false },
+	{ "T one frame", "wait:60000 aprs:packet down ctx 3", "down ok", "screen=packet-frame shows=44_bytes shows=You_have", 2, false },
+	{ "T the packet TNC off", "aprs:packet down ctx", "5", "screen=packet shows=Off", 1, false },
+	{ "T * elsewhere is quick settings", "aprs:packet down ctx", "quick", "screen=quick", 1, false },
+#endif
 };
+#endif
 #endif
 
 int main(void)

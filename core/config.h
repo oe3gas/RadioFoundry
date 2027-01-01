@@ -379,6 +379,13 @@
 #ifndef CONFIG_PACKET_TNC
 #define CONFIG_PACKET_TNC		0
 #endif
+// The packet terminal: connections the radio makes itself, and a frame monitor (docs/spec/aprs.md 9.3)
+#ifndef CONFIG_PACKET_TERM
+#define CONFIG_PACKET_TERM		0
+#endif
+#ifndef CONFIG_PACKET_FIRST
+#define CONFIG_PACKET_FIRST		0
+#endif
 #ifndef CONFIG_APRS_IGATE
 #define CONFIG_APRS_IGATE		(CONFIG_APRS_RX && CONFIG_HOSTLINK)
 #endif
@@ -689,6 +696,12 @@
 #endif
 #if CONFIG_PACKET_TNC && !CONFIG_APRS_RX
 #error "CONFIG_PACKET_TNC needs CONFIG_APRS_RX"
+#endif
+#if CONFIG_PACKET_TERM && !CONFIG_PACKET_TNC
+#error "CONFIG_PACKET_TERM needs CONFIG_PACKET_TNC"
+#endif
+#if CONFIG_PACKET_FIRST && !(CONFIG_PACKET_TERM && CONFIG_VFO)
+#error "CONFIG_PACKET_FIRST needs CONFIG_PACKET_TERM and CONFIG_VFO"
 #endif
 #if !CONFIG_FM && !CONFIG_DMR
 #error "at least one of CONFIG_FM and CONFIG_DMR"

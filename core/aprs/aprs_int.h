@@ -84,6 +84,10 @@ typedef struct {
 	uint8_t k_txdelay, k_persist, k_slot;	// the host's KISS parameters (10 ms units, p, 10 ms units)
 	uint8_t pk_block;		// aprs_block_t for the host's frames on the selected channel
 	bool pk_away;			// dual watch is on the other channel: they wait
+#if CONFIG_PACKET_FIRST
+	uint32_t pk_host_ms;		// the host's last frame
+	bool pk_host;			// ... within PACKET_HOST_MS
+#endif
 	uint32_t pk_hz;			// the selected channel's transmit frequency, 0: no packets there
 	uint32_t pk_rx_hz;		// the receive path runs for the channel on this frequency
 #endif
@@ -135,6 +139,14 @@ static inline uint16_t aprs_kmh_to_kn(uint16_t kmh)
 // be saved into it
 void aprs_cfg_store_defaults(settings_t *s);
 
+// Our own automatic traffic rests for packet radio (lock held): while the packet TNC is on, or, where it always is
+// (CONFIG_PACKET_FIRST), during a connection of ours and while a computer uses it
+#if CONFIG_APRS_AFSK
+bool aprs_packet_rests(uint32_t now_ms);
+#else
+static inline bool aprs_packet_rests(uint32_t now_ms) { (void)now_ms; return false; }
+#endif
+
 // --- What the engine asks of the AX.25 half; nothing when it isn't built ---
 #if CONFIG_APRS_AFSK
 // Start-up, after aprs_s was cleared (no lock)
@@ -150,6 +162,11 @@ void aprs_ax25_tick(const aprs_radio_t *r, uint32_t now_ms);
 // A beacon is due (lock held): the packet is built, queued for RF when rf says so and RF isn't blocked, and sent to
 // APRS-IS when that is on. True when it went anywhere
 bool aprs_ax25_beacon(const position_fix_t *f, bool rf);
+#if CONFIG_PACKET_TERM
+// A frame of the packet terminal's (core/packet, lock held) into the queue, for the radio's channel: false when there is
+// no room or the channel can't send packets
+bool aprs_term_queue(const uint8_t *frame, size_t n);
+#endif
 // Every tick, lock held, after the beacon triggers: the message waiting for its ack, and this half's view fields
 void aprs_ax25_service(void);
 // "Send now" has somewhere to go on this half (lock held)

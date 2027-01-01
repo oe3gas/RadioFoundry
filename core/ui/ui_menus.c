@@ -76,6 +76,10 @@ extern const ui_scr_def_t ui_satellite_passes_screen;	// ui_satellite.c
 #if CONFIG_DUAL_WATCH
 extern const ui_scr_def_t ui_dual_screen, ui_dual_pick_screen, ui_dual_zone_screen;	// ui_dual.c
 #endif
+#if CONFIG_PACKET_TERM
+extern const ui_scr_def_t ui_packet_screen, ui_packet_connect_screen, ui_packet_term_screen, ui_packet_menu_screen,
+	ui_packet_pick_screen, ui_packet_mon_screen, ui_packet_frame_screen;	// ui_packet.c
+#endif
 #if CONFIG_YSF
 extern const ui_scr_def_t ui_rooms_screen, ui_room_list_screen;	// ui_rooms.c
 #endif
@@ -95,6 +99,35 @@ void item_num_set(ui_item_t *it, uint16_t n)
 }
 
 // ======================= Hub =======================
+
+#if CONFIG_PACKET_FIRST
+
+static uint16_t hub_count(void) { return 4; }
+
+static void hub_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t names[] = { TRN(PACKET_TITLE, "Packet radio"), TRX(WORD_APRS, "APRS"), TRN(TITLE_TOOLS, "Tools"),
+		TRN(TITLE_SETTINGS, "Settings") };
+	str_copy(it->label, sizeof it->label, tr(names[i]));
+	item_num(it, (uint16_t)(i + 1u));
+	if (i == 2 && ui_st.scanning) {
+		str_copy(it->value, sizeof it->value, TR(HUB_VALUE_SCANNING, "Scanning"));
+	}
+}
+
+static void hub_select(uint16_t i, bool hold)
+{
+	static const uint8_t scr[] = { SCR_PACKET, SCR_APRS, SCR_TOOLS, SCR_SETTINGS };
+	(void)hold;
+	ui_push(scr[i], 0);
+}
+
+static const ui_scr_def_t hub_screen = {
+	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_0_9_PICK_BACK, "0-9 pick  Back"),
+	.count = hub_count, .item = hub_item, .select = hub_select,
+};
+
+#else
 
 enum { HUB_LAST_CALLER, HUB_CONTACTS, HUB_MESSAGES, HUB_RECENT, HUB_ZONES, HUB_CHANNELS, HUB_TOOLS, HUB_SETTINGS };
 
@@ -160,6 +193,8 @@ static const ui_scr_def_t hub_screen = {
 	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_7_OPEN_BACK, "1-7 open  Back"),
 	.count = hub_count, .item = hub_item, .select = hub_select,
 };
+
+#endif
 
 // ======================= Actions on a station or talkgroup =======================
 
@@ -2202,22 +2237,31 @@ enum { TEXT_NAME, TEXT_MESSAGE, TEXT_CALLSIGN,
 #endif
 	TEXT_PREFIXES };
 static uint8_t text_prefix;
+#if CONFIG_PACKET_TERM
+static tr_id_t text_title;		// in the prefix's place, TR_NONE: the prefix
+#endif
 
 static void text_open(char *target, uint8_t max, uint8_t screen)
 {
 	text_target = target;
 	text_done = NULL;
-	text_buf = screen == SCR_MESSAGE_TEXT ? message_buffer : text_name_buf;
+#if CONFIG_PACKET_TERM
+	text_title = TR_NONE;
+	bool message = screen == SCR_MESSAGE_TEXT || screen == SCR_PACKET_TEXT;
+#else
+	bool message = screen == SCR_MESSAGE_TEXT;
+#endif
+	text_buf = message ? message_buffer : text_name_buf;
 #if CONFIG_SATELLITE_TLE
 	if (screen == SCR_SATELLITE_TEXT)
 		text_buf = target;
 	text_max = screen == SCR_SATELLITE_TEXT ? max :
-		(screen == SCR_MESSAGE_TEXT ? max : (max < CODEPLUG_NAME_LEN ? max : CODEPLUG_NAME_LEN));
+		(message ? max : (max < CODEPLUG_NAME_LEN ? max : CODEPLUG_NAME_LEN));
 #else
-	text_max = screen == SCR_MESSAGE_TEXT ? max :
+	text_max = message ? max :
 		(max < CODEPLUG_NAME_LEN ? max : CODEPLUG_NAME_LEN);
 #endif
-	text_prefix = screen == SCR_MESSAGE_TEXT ? TEXT_MESSAGE :
+	text_prefix = message ? TEXT_MESSAGE :
 		screen == SCR_APRS_TO ? TEXT_CALLSIGN : TEXT_NAME;
 #if CONFIG_SATELLITE_TLE
 	if (screen == SCR_SATELLITE_TEXT)
@@ -2309,6 +2353,23 @@ static char text_char(const char *set, uint8_t idx)
 	return text_mode == TEXT_LOWER ? c : (char)(c - 'A' + 'a');	// then the other case
 }
 
+#if CONFIG_PACKET_TERM
+void ui_menus_packet_text(tr_id_t title, uint8_t max, uint8_t kind, void (*done)(void))
+{
+	message_buffer[0] = '\0';
+	text_open(message_buffer, max, SCR_PACKET_TEXT);
+	text_done = done;
+	text_title = title;
+	text_prefix = kind == UI_PACKET_TEXT_LINE ? TEXT_MESSAGE : TEXT_NAME;	// the hint: OK sends, or keeps
+	text_mode = kind == UI_PACKET_TEXT_NUMBER ? TEXT_DIGITS : kind == UI_PACKET_TEXT_CALL ? TEXT_UPPER : TEXT_LOWER;
+}
+
+const char *ui_menus_packet_typed(void)
+{
+	return message_buffer;
+}
+#endif
+
 static void text_append(char c)
 {
 	if (text_len >= text_max) {
@@ -2350,7 +2411,12 @@ static void text_draw(void)
 
 	gfx_clear(ui_col.bg);
 
-	int y = ui_draw_top(ui_view(), &ui_st, tr(prefixes[text_prefix]), title) + 2;
+	const char *prefix = tr(prefixes[text_prefix]);
+#if CONFIG_PACKET_TERM
+	if (text_title != TR_NONE)
+		prefix = tr(text_title);
+#endif
+	int y = ui_draw_top(ui_view(), &ui_st, prefix, title) + 2;
 	// The count sits bottom right of the entry area, on a line of its own so the text never runs under it
 	int bottom = L->hint_y - L->small->h;
 	sb_init(&b, linebuf, sizeof linebuf);
@@ -2495,6 +2561,12 @@ static const ui_scr_def_t satellite_text_screen = {
 #if CONFIG_APRS_AFSK
 static const ui_scr_def_t aprs_to_screen = {
 	.name = "aprs-to", .flags = 0, .key = text_key_fn, .enter = text_enter, .draw = text_draw,
+};
+#endif
+
+#if CONFIG_PACKET_TERM
+static const ui_scr_def_t packet_text_screen = {
+	.name = "packet-text", .flags = 0, .key = text_key_fn, .enter = text_enter, .draw = text_draw,
 };
 #endif
 
@@ -6634,7 +6706,7 @@ void ui_crash_tick(uint32_t now_ms)
 
 // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
 // user guide) is the same everywhere. A build without diagnostics skips 7, and one without satellite skips 9.
-enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_ROOMS, T_COUNT };
+enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_ROOMS, T_PACKET, T_COUNT };
 
 // A tool this build doesn't have is left out of the list
 static bool tool_shown(uint16_t i)
@@ -6644,7 +6716,11 @@ static bool tool_shown(uint16_t i)
 		return offer_waiting();	// 0 on the keypad: only while another radio's zone waits
 #endif
 	return (i != T_POSITION || CONFIG_GPS) && (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER &&
-	       (i != T_SATELLITE || CONFIG_SATELLITE_TLE) && (i != T_ROOMS || CONFIG_YSF);
+	       (i != T_SATELLITE || CONFIG_SATELLITE_TLE) && (i != T_ROOMS || CONFIG_YSF) &&
+	       (i != T_PACKET || (CONFIG_PACKET_TERM && !CONFIG_PACKET_FIRST)) &&
+	       (i != T_APRS || !CONFIG_PACKET_FIRST) &&	// both in the main menu then
+	       (!CONFIG_PACKET_FIRST || ((i != T_HOTSPOT || CONFIG_HOTSPOT) && (i != T_SFR || CONFIG_SFR) &&
+					 (i != T_ROAM || CONFIG_DMR_ROAMING)));
 }
 
 static uint16_t tools_last;	// the highest tool's number, found on each count (the list counts before the hint)
@@ -6691,7 +6767,7 @@ static void tools_item(uint16_t row, ui_item_t *it)
 					 TRN(TOOLS_ROW_USB_NETWORK, "USB network"), TRN(TOOLS_ROW_SFR, "Single-freq repeater"),
 					 TRN(TITLE_ROAMING, "Roaming"), TRN(TITLE_DIAGNOSTICS, "Diagnostics"), TRX(WORD_APRS, "APRS"),
 					 TRN(SATELLITE_2, "Satellite"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received"),
-					 TRN(WX_TITLE, "Rooms") };
+					 TRN(WX_TITLE, "Rooms"), TRN(PACKET_TITLE, "Packet radio") };
 	uint16_t i = tools_row(row);
 	if (i >= T_COUNT)
 		return;
@@ -6706,6 +6782,10 @@ static void tools_item(uint16_t row, ui_item_t *it)
 		num = 10u;
 #endif
 	}
+#endif
+#if CONFIG_PACKET_TERM && !CONFIG_YSF && !CONFIG_ZONE_SHARE
+	if (i == T_PACKET)
+		num = 10u;	// the 0 nothing else takes
 #endif
 	item_num(it, num);
 	sbuf_t b;
@@ -6799,6 +6879,9 @@ static void tools_select(uint16_t row, bool hold)
 	case T_SATELLITE: ui_push(SCR_SATELLITE_PASSES, 0); break;
 #if CONFIG_YSF
 	case T_ROOMS: ui_rooms_open(); break;
+#endif
+#if CONFIG_PACKET_TERM
+	case T_PACKET: ui_push(SCR_PACKET, 0); break;
 #endif
 	default: break;
 	}
@@ -8606,6 +8689,12 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_VOLUME] = &volume_screen, [SCR_LANGUAGE] = &lang_screen,
 	[SCR_DMR_ID] = &dmr_id_screen,
 	[SCR_CP_FOREIGN] = &cpf_screen,
+#if CONFIG_PACKET_TERM
+	[SCR_PACKET] = &ui_packet_screen, [SCR_PACKET_CONNECT] = &ui_packet_connect_screen,
+	[SCR_PACKET_TERM] = &ui_packet_term_screen, [SCR_PACKET_MENU] = &ui_packet_menu_screen,
+	[SCR_PACKET_PICK] = &ui_packet_pick_screen, [SCR_PACKET_TEXT] = &packet_text_screen,
+	[SCR_PACKET_MON] = &ui_packet_mon_screen, [SCR_PACKET_FRAME] = &ui_packet_frame_screen,
+#endif
 #if CONFIG_YSF
 	[SCR_ROOMS] = &ui_rooms_screen, [SCR_ROOM_LIST] = &ui_room_list_screen,
 #endif

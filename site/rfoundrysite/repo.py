@@ -183,11 +183,12 @@ def feature_matrix():
 # variants: config/variants/*.mk
 
 def variants():
-	"""The full build first, then each config/variants/<id>.mk: title, summary, the switches it turns off and why."""
+	"""The full build first, then each config/variants/<id>.mk: title, summary, the switches it turns off and why, and
+	those it turns on where the radio can (CONFIG_X ?= $(CONFIG_Y))."""
 	out = [{"id": "full", "title": "Full", "summary": "The standard set of features for this radio.",
-		"off": []}]
+		"off": [], "on": []}]
 	for p in sorted(glob.glob(path("config", "variants", "*.mk"))):
-		v = {"id": os.path.basename(p)[:-3], "title": "", "summary": "", "off": []}
+		v = {"id": os.path.basename(p)[:-3], "title": "", "summary": "", "off": [], "on": []}
 		reason = []
 		with open(p, encoding="utf-8") as f:
 			for line in f:
@@ -204,10 +205,14 @@ def variants():
 					reason.append(line[1:].strip())
 					continue
 				fm = re.match(r"^CONFIG_(\w+)\s*\?=\s*n\s*$", line)
-				if fm:
+				on = re.match(r"^CONFIG_(\w+)\s*\?=\s*\$\(CONFIG_\w+\)\s*$", line)
+				if on:
+					v["on"].append(on.group(1))
+				elif fm:
 					v["off"].append({"name": fm.group(1), "why": " ".join(reason)})
 				elif line.strip():
-					raise SourceError("%s: a variant only turns switches off (CONFIG_X ?= n): %r" % (p, line))
+					raise SourceError("%s: a variant turns switches off (CONFIG_X ?= n) or lets them follow another "
+								"(CONFIG_X ?= $(CONFIG_Y)): %r" % (p, line))
 				reason = []
 		if not v["title"]:
 			raise SourceError("%s: no '## title:' line" % p)

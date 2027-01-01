@@ -1099,6 +1099,10 @@ static void zone_go(uint16_t zi, bool home)
 
 static void zone_step(int dir)
 {
+#if CONFIG_PACKET_FIRST
+	(void)dir;	// the VFO only
+	return;
+#endif
 #if CONFIG_DUAL_WATCH
 	if (ui_dual_zone_step(dir))	// dual watch: the selected channel's zone, and the watch goes on
 		return;
@@ -1229,6 +1233,15 @@ bool ui_talk_step(int dir)
 }
 #endif
 
+#if CONFIG_PACKET_TERM
+// The packet TNC is on
+static bool packet_on(void)
+{
+	aprs_view_t v;
+	return ui_svc_aprs_view(&v) && v.packet;
+}
+#endif
+
 bool ui_home_key(const input_event_t *ev)
 {
 #if CONFIG_DUAL_WATCH
@@ -1346,6 +1359,10 @@ bool ui_home_key(const input_event_t *ev)
 #if CONFIG_YSF
 		else if (ui_view()->ch.mode == RADIO_MODE_YSF)
 			ui_rooms_open();	// beside * (quick settings): a YSF call has no caller's actions
+#endif
+#if CONFIG_PACKET_TERM
+		else if (ui_view()->ch.mode == RADIO_MODE_FM && packet_on())
+			ui_push(SCR_PACKET, 0);	// nor has a packet
 #endif
 		else
 			open_caller_actions();
@@ -2389,6 +2406,9 @@ void ui_app_key(const input_event_t *ev)
 	// Long * locks only from Home (principles 3): in a menu it would lock the keys mid-task, and in text entry a slow *
 	// is a delete. It unlocks from anywhere (auto lock can lock with a menu open)
 	bool typing = stack[sp].scr == SCR_TEXT || stack[sp].scr == SCR_APRS_TO ||
+#if CONFIG_PACKET_TERM
+		stack[sp].scr == SCR_PACKET_TEXT ||
+#endif
 		stack[sp].scr == SCR_MESSAGE_TEXT;
 	bool lock_key = has_quick_key ? (ev->action == ACT_QUICK && ev->gesture == GESTURE_LONG && (sp == 0 || ui_st.locked)) :
 		(ev->action == ACT_BACK && ev->gesture == GESTURE_LONG && ui_st.locked);
@@ -2577,7 +2597,7 @@ void ui_app_key(const input_event_t *ev)
 	// QUICK opens quick settings from any screen; BACK returns to where the user was
 	const ui_scr_def_t *d = ui_scr[stack[sp].scr];
 	if (ev->action == ACT_QUICK && ev->gesture == GESTURE_PRESS && stack[sp].scr != SCR_QUICK &&
-			stack[sp].scr != SCR_DIAG && stack[sp].scr != SCR_HOME && !typing &&
+			stack[sp].scr != SCR_DIAG && stack[sp].scr != SCR_HOME && !typing && !(d->flags & SF_OWN_QUICK) &&
 			!ON_BL_TEST()) {	// * steps the rate in the backlight tests
 		ui_push(SCR_QUICK, 0);
 		return;
@@ -2797,6 +2817,9 @@ __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_m
 #if CONFIG_SATELLITE_TLE
 	ui_svc_satellite_poll();
 	ui_satellite_passes_tick();
+#endif
+#if CONFIG_PACKET_TERM
+	ui_packet_tick();
 #endif
 #if CONFIG_CRASH_SCREEN
 	ui_crash_tick(now_ms);

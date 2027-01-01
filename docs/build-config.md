@@ -61,12 +61,15 @@ records and pull requests, never in `config.mk`.
 
 A variant is a named preset of switches for the prebuilt release images and the web flasher's build picker
 ([website.md](dev/website.md)): `config/variants/<name>.mk`, read after the board's `board.mk` and before its
-`config.mk`, so it wins over the board's defaults and the command line wins over it. A variant only turns switches
-off (`CONFIG_X ?= n`); the board's own limits still apply. Without `VARIANT` the build is the full default.
+`config.mk`, so it wins over the board's defaults and the command line wins over it. A variant turns switches
+off (`CONFIG_X ?= n`). One made for a use the full build has no room for can also turn that use's switches on, each
+following the switch it needs (`CONFIG_X ?= $(CONFIG_Y)`), so that a board without the hardware still builds; the
+board's own limits still apply. Without `VARIANT` the build is the full default.
 
 ```
 make BOARD=<id> VARIANT=amateur          # build/<id>-amateur/
 make BOARD=<id> VARIANT=commercial       # build/<id>-commercial/
+make BOARD=<id> VARIANT=packet           # build/<id>-packet/
 ```
 
 | Variant | Leaves out |
@@ -74,6 +77,7 @@ make BOARD=<id> VARIANT=commercial       # build/<id>-commercial/
 | (none: full) | nothing |
 | `amateur` | basic privacy, AES voice encryption, NXDN Scrambler, Motorola TMS, ARS, LRRP, control station mode, SNMP |
 | `commercial` | the MMDVM hotspot (and split duplex), APRS (and KISS, APRS-IS), satellite tracking |
+| `packet` | P25, NXDN, YSF, the MMDVM hotspot, DMR text, GPS Info, ARS, LRRP, trunking, roaming, emergency and privacy, SFR, zone sharing, the compact ID database, SNMP, broadcast FM and AM receive, channels, zones and contacts in the menu. Adds the packet TNC and the packet terminal, as the main use ([aprs.md](spec/aprs.md) 9.2 to 9.4), and USRP audio where the radio can decode packets and has the IP gateway |
 
 Each variant file starts with `## title:` and `## summary:` lines, and the comment above each switch says why it is
 left out; the site shows both. The lists are a draft for the project lead to settle.
@@ -110,6 +114,8 @@ below are for an STM32F4 radio.
 | `CONFIG_GPS_SKY` | = GPS | the GPS screen under Tools > Position: satellites on a sky plot and signal bars, fix quality, grid locator (`core/position/nmea_sky.c`, `core/ui/ui_gps.c`; `docs/spec/ui.md` 2.3). Off, that page is text |
 | `CONFIG_SATELLITE_TLE` | y when `DEBUGLINK=y` (full and amateur; n in commercial, when `DEBUGLINK=n` or on a board without a display; a board may default it off for flash limits) | satellite TLE inventory transfer and tracking support (`docs/spec/satellite.md`); radios with a dedicated data-flash range store up to 10 records, using 12 KB from update staging. The board must also have enough program flash for the feature |
 | `CONFIG_PACKET_TNC` | n | a setting that makes the KISS TNC transparent, for connected mode packet radio with an AX.25 stack on the computer (`docs/spec/aprs.md` 9.2). Needs APRS_RX. About 1.4 KB RAM |
+| `CONFIG_PACKET_TERM` | n (y in the `packet` variant) | the packet terminal: the radio connects to a mailbox, node or station itself, without a computer, and lists every frame on the channel (`docs/spec/aprs.md` 9.3). Needs PACKET_TNC. About 11 KB of flash and 10 KB of RAM |
+| `CONFIG_PACKET_FIRST` | n (y in the `packet` variant) | packet radio as the main use: the VFO only, Packet radio and APRS in the main menu in place of contacts, messages, recent calls, zones and channels, the packet TNC always on (`docs/spec/aprs.md` 9.4). Needs PACKET_TERM and VFO |
 | `CONFIG_APRS_IGATE` | = APRS_RX and HOSTLINK (n where flash is short) | the iGate rules, RF to APRS-IS and messages back, with the host helper `tools/aprs_gate.py` holding the APRS-IS connection |
 | `CONFIG_DMR` | y | DMR voice: modem driver, call stack, AMBE FEC, vocoder hosting, PCM audio |
 | `CONFIG_DMR_PRIVACY` | = DMR | basic privacy (Motorola / Anytone BP) on the voice path, `core/dmr/dmrPrivacy.c` (`docs/spec/dmr-voice.md` 5) |

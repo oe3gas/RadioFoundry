@@ -469,6 +469,68 @@ too (`aprs_packet_on`); turning it on in the menu turns KISS on.
 
 Untested on the air.
 
+### 9.3 Packet terminal
+
+`CONFIG_PACKET_TERM` (off by default, on in the `packet` variant; needs the packet TNC) lets the radio make an AX.25
+connection itself: to a mailbox, a node or a station, without a computer. Two parts, both free of RTOS calls:
+
+- `core/packet/ax25_link.c`: one connection, AX.25 v2.0 / 2.2 with modulo 8 numbers, from the public AX.25 v2.2
+  document. It calls only; while it isn't connected, a SABM, DISC or I frame to the radio gets no answer, so a station on
+  the computer with the same callsign isn't disturbed. Up to 2 digipeaters.
+- `core/packet/packet.c`: the text of the connection (the last 6,144 characters), the 4 stations connected to last
+  (kept in the settings area, key 0x1F00), and the last 24 frames on the channel, the computer's too.
+
+Its frames go through the packet TNC's queue as a kind of their own, under 9.2's rules for the channel, carrier sense and
+PTT, and never share a transmission with the computer's. The radio's address is its callsign with the APRS SSID. A
+computer that keeps connections through the same radio needs another SSID: both hear every frame, and the same address
+would answer twice.
+
+Text from the other station is shown line by line: CR, LF and CR LF end a line, other control characters are dropped, and
+UTF-8 letters become Latin-1 where they have one. A line the user sends ends in CR.
+
+What is said to the other station is a table in the UI (`commands[]` in `ui_packet.c`): a label, the text sent and what it
+needs (nothing, a message number, a callsign, a typed line). The engine knows no mailbox. The table holds the one-letter
+commands that W0RLI style mailboxes share (L, LM, R, RM, SP, K, B, ...); another kind of station can get a table of its
+own. Message numbers are offered from the list the mailbox sent last, lines of the form
+`number type size to from date subject`.
+
+| Screen | Name | Keys |
+|---|---|---|
+| Overview (Tools > Packet radio, or CONTEXT (`#`) on Home on a channel that can carry packets while the packet TNC is on) | `packet` | digits pick |
+| Stations to connect to: the last ones, those heard, Type a callsign | `packet-connect` | digits pick; choosing one turns the packet TNC on |
+| Terminal | `packet-terminal` | OK types a line (connects when there is no connection), QUICK (`*`) or CONTEXT the commands, a digit its command without the list, Up / Down and the knob scroll |
+| Commands | `packet-menu` | digits pick, QUICK closes |
+| Message numbers | `packet-pick` | OK |
+| Typing | `packet-text` | as the message composer |
+| Frames on the channel, newest first | `packet-monitor`, `packet-frame` | OK opens one |
+
+On a radio without QUICK or digit keys OK opens the commands. When a connection comes up or ends while another screen is
+open, the status line says so.
+
+Not tried on the radio. Host tests: `ax25LinkTest`, `aprsRadioTestTerm`, `uiFlowTestTerm`.
+
+### 9.4 Packet radio first
+
+`CONFIG_PACKET_FIRST` (off by default, on in the `packet` variant; needs the packet terminal and the VFO) makes packet
+radio the radio's main use:
+
+- **Main menu**: Packet radio, APRS, Tools, Settings. Contacts, Messages, Recent, Zones and Channels are left out, and
+  Tools no longer lists Packet radio and APRS. The codeplug is not touched.
+- **VFO only**: the radio core treats the codeplug as holding no channels (`select_position`), so it starts in the VFO
+  whatever was selected before, and no request leaves it. Dual watch takes the two VFOs. A VFO never set starts 25 kHz
+  wide. The saved zone and channel stay in the settings for a build that uses them.
+- **Packet TNC always on**, with KISS and APRS receive; their rows are left out.
+
+FM voice and the packet TNC share the channel under the rules of 9.2: a frame waits while PTT is held or the squelch is
+open, and PTT cuts a frame on the air, which goes again later. A connection whose frames find no clear channel for
+several minutes ends. The receiver doesn't sleep on an FM channel, as with the packet TNC on in any build.
+
+The radio's own automatic APRS traffic can't rest for as long as the packet TNC is on, as it does in 9.2. It rests during
+a connection of the terminal's and for 10 minutes after a computer's last frame. Acks, the digipeater and the iGate answer
+only what is heard on the APRS frequency (`answers`, `aprs_packet_rests`).
+
+Not tried on the radio. Host tests: `aprsRadioTestFirst`, `uiFlowTestFirst`.
+
 ## 10. UI
 
 Tools > APRS (`ui_aprs.c`): the body shows the callsign and frequency, why nothing can be sent (no callsign, no

@@ -221,3 +221,33 @@ the callsign.
 The radio then sends whatever the program sends, under any callsign, so you are responsible for what goes on the air. Your
 own callsign must still be set in the radio, and it transmits only in amateur bands. PTT goes first. Automatic beacons,
 the digipeater, the iGate and message acknowledgments rest until you turn Packet TNC off.
+
+### Packet radio without a computer
+
+The **packet** build of the firmware has a terminal: the radio itself connects to a mailbox, a node or another station.
+It works in the VFO only: type the packet frequency on the home screen, and set FM and 25 kHz in the quick settings
+(**\***) if they aren't yet. Its main menu has Packet radio, APRS, Tools and Settings. Set your callsign first.
+
+1. Press OK and open **Packet radio**, or press **#** on the home screen.
+2. Press **2** (Connect to...) and pick a station: those you used last, those heard, or **Type a callsign**. For a
+   digipeater, type it after the callsign with a space between.
+3. The terminal shows what the station sends. Up and Down scroll.
+4. Press **\*** for the commands: list your mail, read a message, write one, disconnect and so on. Each has a digit, which
+   also works without opening the list. **Read number** offers the messages of the last list.
+5. Press **OK** to type a line of your own.
+
+To write mail, choose **Write mail to...** and type the callsign. The mailbox asks for a subject: press OK and type it, then
+the text line by line, then choose **End the mail**.
+
+The commands are those of common mailboxes such as TinyBox, FBB or JNOS. Not every station knows all of them.
+
+The packet TNC is always on in this build. You can talk on the channel as usual: packets wait while you hold PTT or someone is
+talking, and PTT stops a packet being sent, which goes out again later. During a long conversation a connection can end.
+Automatic APRS beacons rest during a connection and for 10 minutes after a program on the computer last sent something.
+The radio doesn't sleep between packets, so the battery drains faster.
+
+**Monitor** lists the last frames on the channel, with who sent them to whom. Those sent by the radio have an arrow. OK shows
+one in full.
+
+The radio uses your callsign with the SSID from the APRS page. If a program on the computer makes connections through the
+radio as well, give it another SSID.

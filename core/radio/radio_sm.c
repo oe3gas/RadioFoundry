@@ -5061,6 +5061,9 @@ static bool dual_ok(const radio_sm_t *sm, const radio_dual_ref_t *r)
 	if (r->vfo) {
 		return CONFIG_DUAL_WATCH && VFO_AVAILABLE;
 	}
+	if (CONFIG_PACKET_FIRST) {
+		return false;		// the two VFOs only
+	}
 	channel_t ch;
 #if CONFIG_DUAL_WATCH
 	zone_t z;
@@ -8548,6 +8551,9 @@ static void restore_vfo(radio_sm_t *sm, const settings_t *st, uint8_t idx)
 	sm->vfo_talk_private = sm->vfo_talk_id != 0 && (v.talk & 0x80000000u) != 0;
 #endif	// a build without the DMR VFO leaves the saved target alone (persist() doesn't write it)
 	if (v.rx_hz == 0 || !board_in_band(v.rx_hz, false)) {
+		if (CONFIG_PACKET_FIRST) {
+			sm->vfo_ch.bw = RADIO_BW_25K;	// never set: 1200 baud packet radio needs the wide channel
+		}
 		return;
 	}
 	sm->vfo_ch.rx_hz = v.rx_hz;
@@ -8654,6 +8660,10 @@ static void select_position(radio_sm_t *sm, uint16_t zi, uint16_t number, uint16
 {
 	uint16_t zones = codeplug_zone_count();
 	sm->have_channels = false;
+	if (CONFIG_PACKET_FIRST) {	// the VFO only: as with nothing programmed. The saved zone and channel stay in the settings
+		memset(&sm->zone, 0, sizeof(sm->zone));
+		return;
+	}
 	if (zi < zones && select_in_zone(sm, zi, number, pos)) {
 		return;
 	}
@@ -9733,7 +9743,7 @@ static void zone_request(radio_sm_t *sm, const radio_req_t *req, bool busy, uint
 	zone_t z;
 	uint16_t pos;
 	channel_t ch;
-	if (busy || req->arg < 0 || req->arg >= codeplug_zone_count()) {
+	if (CONFIG_PACKET_FIRST || busy || req->arg < 0 || req->arg >= codeplug_zone_count()) {
 		return;
 	}
 	if (read_zone((uint16_t)req->arg, &z) && find_channel(&z, 0, 1, &pos, &ch)) {

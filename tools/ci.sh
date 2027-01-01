@@ -51,10 +51,11 @@
 #                           no-DEBUGLINK keeps STUB_ENTRY on, so it builds the stub entry's own listener
 #        fm-minimal         FM only: no DMR, USB, VFO, diagnostics, sub-audio tones
 #        maximal            every switch on, except those the board lists as unsupported (BOARD_UNSUPPORTED: the
-#                           hardware can't), not written yet (BOARD_NOT_WRITTEN) or not needed (the board's MAXIMAL_SKIP: NET_PPP on the radios with the USB network adapter)
-#                           and the bench diagnostics (MAXIMAL_SKIP here: BENCH_DIAG, DEBUGLINK_DMRIP), with the board's MAXIMAL_VARS
+#                           hardware can't), not written yet (BOARD_NOT_WRITTEN) or not needed (the board's MAXIMAL_SKIP: NET_PPP on the radios with the USB network adapter),
+#                           the bench diagnostics and the packet terminal (MAXIMAL_SKIP here), with the board's MAXIMAL_VARS
 #                           (the DM-1701: LTO=1). A switch that needs one of those is off too (config/features.mk's
 #                           checks: all of DMR's family where DMR isn't written)
+#        packet             VARIANT=packet, on the boards where it has the packet terminal
 #        <value>            each build option value but the first (board.toml [[build_options]], e.g. a band),
 #                           default config; not with --matrix
 #        <extra>            each board.toml [ci] extra configuration (e.g. a bench diagnostic with the variables it
@@ -72,8 +73,9 @@
 #
 # Build trees: build/ci/<board>-<config>/ (logs next to them). The exit status is 0 only when nothing failed.
 set -u
-# Switches the maximal configuration leaves off on every board: bench diagnostics, never in a release
-MAXIMAL_SKIP="BENCH_DIAG DEBUGLINK_DMRIP"
+# Switches the maximal configuration leaves off on every board: bench diagnostics, never in a release, and the packet
+# terminal, which takes 10 KB of RAM and has the packet variant's build of its own
+MAXIMAL_SKIP="BENCH_DIAG DEBUGLINK_DMRIP PACKET_TERM PACKET_FIRST"
 cd "$(dirname "$0")/.." || exit 2
 
 QUICK=0
@@ -512,8 +514,8 @@ build() {
 		grep -i 'warning:' "$log" | sort -u | head -10
 		bad "$b $name: warnings ($*; see $log)"
 	fi
-	# the static stack check (docs/dev/stack-check.md) on the default and the maximal configuration
-	if [ "$name" = default ] || [ "$name" = maximal ]; then
+	# the static stack check (docs/dev/stack-check.md) on the default and the maximal configuration, and the packet variant
+	if [ "$name" = default ] || [ "$name" = maximal ] || [ "$name" = packet ]; then
 		if make -s BOARD="$b" BUILD="$dir" "$@" stack-check > "$dir.stack.log" 2>&1; then
 			ok "$b $name: $(grep -E '^stack check .*: every task fits' "$dir.stack.log" | sed 's/^stack check [^:]*: //')"
 		else
@@ -654,6 +656,9 @@ for bm in boards/*/board.mk boards/*/; do
 	# Maximal with --quick too: its flash and the stack check's deepest chains are where a pull request runs out first
 	# shellcheck disable=SC2086
 	build "$b" maximal $all_on $maximal_vars
+	if make -s BOARD="$b" VARIANT=packet print-config 2>/dev/null | tr ' ' '\n' | grep -q '^PACKET_TERM=y$'; then
+		build "$b" packet VARIANT=packet
+	fi
 done
 # Each platform's flash stubs (platform.toml stubs), once, when any board on the platform was built: one image serves
 # every board on it. Built with that platform's compiler (the first board's print-cc), then the stub's own check target

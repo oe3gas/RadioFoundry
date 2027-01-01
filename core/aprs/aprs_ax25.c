@@ -15,6 +15,9 @@
 #include "usbaudio/audio_mux.h"
 #endif
 #include "settings/settings.h"
+#if CONFIG_PACKET_TERM
+#include "packet/packet.h"
+#endif
 
 #define TAIL_FLAGS	3
 #define MIN_FLAGS	8
@@ -35,14 +38,43 @@
 #define MSG_RETRY_MS	30000u		// message retries at 30, 60, 120 s
 #define MSG_DUP_MS	30000u
 #define IDENT_CHECK_MS	5000u
+#define PACKET_HOST_MS	600000u	// how long after its last frame a computer still counts as using the packet TNC
 
-enum { K_BEACON, K_STATUS, K_MSG, K_ACK, K_HOST, K_GATE, K_DIGI, K_PACKET };	// K_PACKET: the host's, on the radio's channel
+enum { K_BEACON, K_STATUS, K_MSG, K_ACK, K_HOST, K_GATE, K_DIGI,
+       K_PACKET, K_TERM };	// on the radio's channel: the host's, the packet terminal's
 
 static uint8_t rf_block(uint32_t hz);
+
+static inline bool on_channel(uint8_t kind)
+{
+	return kind == K_PACKET || kind == K_TERM;
+}
 
 bool aprs_packet_on(void)
 {
 	return CONFIG_PACKET_TNC && aprs_s.cfg.packet && aprs_s.cfg.kiss;
+}
+
+bool aprs_packet_rests(uint32_t now_ms)
+{
+#if CONFIG_PACKET_FIRST
+	return packet_busy() || (aprs_s.pk_host && now_ms - aprs_s.pk_host_ms < PACKET_HOST_MS);
+#else
+	(void)now_ms;
+	return aprs_packet_on();
+#endif
+}
+
+// What we send by ourselves for a packet heard (an ack, a digipeated or gated packet): not while packet radio has the
+// radio, nor for what is heard away from the APRS frequency, which the packet TNC listens on too
+static bool answers(uint32_t now_ms)
+{
+#if CONFIG_PACKET_FIRST
+	if (aprs_s.pk_rx_hz != aprs_cfg_freq(&aprs_s.cfg)) {
+		return false;
+	}
+#endif
+	return !aprs_packet_rests(now_ms);
 }
 
 // --- Configuration ---
@@ -470,6 +502,23 @@ static bool queue_raw(uint8_t kind, const uint8_t *frame, size_t n)
 	return true;
 }
 
+#if CONFIG_PACKET_TERM
+// The packet terminal's frames (core/packet). A refused one is offered again, so it doesn't count as dropped
+bool aprs_term_queue(const uint8_t *frame, size_t n)
+{
+	return n <= q_room() && aprs_s.pk_block == APRS_OK && queue_raw(K_TERM, frame, n);
+}
+
+static uint8_t term_waiting(void)
+{
+	uint8_t n = 0;
+	for (size_t at = 0; at < aprs_s.q_used; at += QUEUE_HDR + q_len(at)) {
+		n = (uint8_t)(n + (aprs_s.q[at + 2u] == K_TERM ? 1u : 0u));
+	}
+	return n;
+}
+#endif
+
 static void queue_drop(uint8_t count)
 {
 	if (count > aprs_s.qn) {
@@ -634,6 +683,9 @@ void aprs_ax25_init(uint32_t now_ms)
 	aprs_s.k_persist = CSMA_PERSIST;	// k_txdelay 0: the setting's, until the host sends one
 	aprs_s.k_slot = CSMA_SLOT;
 #endif
+#if CONFIG_PACKET_TERM
+	packet_init();
+#endif
 	aprs_s.msg_seq = (uint16_t)(now_ms % 900u);
 }
 
@@ -672,7 +724,7 @@ static void packet_channel(const aprs_radio_t *r)
 	}
 	for (size_t at = 0; at < aprs_s.q_used;) {
 		size_t sz = QUEUE_HDR + q_len(at);
-		bool packet = aprs_s.q[at + 2u] == K_PACKET;
+		bool packet = on_channel(aprs_s.q[at + 2u]);
 		if (packet ? on && !moved && aprs_s.pk_block == APRS_OK : !on || aprs_s.block == APRS_OK) {
 			at += sz;
 			continue;
@@ -720,10 +772,18 @@ void aprs_ax25_tick(const aprs_radio_t *r, uint32_t now_ms)
 		aprs_s.block = block;
 		aprs_changed();
 	}
+#if CONFIG_PACKET_FIRST
+	if (now_ms - aprs_s.pk_host_ms >= PACKET_HOST_MS) {
+		aprs_s.pk_host = false;		// not compared again 49.7 days later
+	}
+#endif
 #if CONFIG_PACKET_TNC
 	packet_channel(r);
 #else
 	(void)r;
+#endif
+#if CONFIG_PACKET_TERM
+	packet_tick(term_waiting(), now_ms);
 #endif
 }
 
@@ -981,7 +1041,7 @@ static void message_in(const ax25_frame_t *f, const aprs_parsed_t *p)
 		memcpy(aprs_s.v.last_msg_from, from, sizeof(aprs_s.v.last_msg_from));
 		aprs_changed();
 	}
-	if (p->msgno[0] != '\0' && aprs_s.block == APRS_OK && !aprs_packet_on()) {	// the host's to ack
+	if (p->msgno[0] != '\0' && aprs_s.block == APRS_OK && answers(aprs_s.now)) {	// else the host's to ack
 		size_t n = aprs_build_ack(from, p->msgno, false, aprs_s.info, sizeof(aprs_s.info));
 		if (n != 0) {
 			queue_frame(K_ACK, aprs_path_text(aprs_s.cfg.path), aprs_s.info, n);
@@ -1017,6 +1077,9 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	if (!ok && aprs_packet_on() && ax25_control_at(frame, n) != 0) {	// connected mode, other protocols: the host's
 		aprs_s.v.rx_frames++;
 		host_emit(KISS_CMD_DATA, frame, n);
+#if CONFIG_PACKET_TERM
+		packet_rx(frame, n, now_ms);
+#endif
 		// The addresses are valid (ax25_control_at), so ax25_decode filled them whatever it made of the rest
 		if (!(aprs_s.me_ok && ax25_addr_equal(&f.src, &aprs_s.me))) {
 			station_update(&f, NULL);
@@ -1033,6 +1096,9 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	}
 	aprs_s.v.rx_frames++;
 	host_emit(KISS_CMD_DATA, frame, n);
+#if CONFIG_PACKET_TERM
+	packet_rx(frame, n, now_ms);
+#endif
 	if (aprs_s.me_ok && ax25_addr_equal(&f.src, &aprs_s.me)) {
 		UNLOCK();
 		return;		// our own packet, digipeated back
@@ -1045,12 +1111,12 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	if (p.type == APRS_T_THIRD_PARTY && aprs_s.me_ok) {
 		third_party_in(&f);
 	}
-	if (aprs_s.cfg.igate && !aprs_packet_on() && aprs_s.cfg.kiss && aprs_s.me_ok && CONFIG_APRS_IGATE &&
+	if (aprs_s.cfg.igate && answers(now_ms) && aprs_s.cfg.kiss && aprs_s.me_ok && CONFIG_APRS_IGATE &&
 	    aprs_igate_rf_to_is(&aprs_s.dedup_gate, &f, &aprs_s.me, now_ms, aprs_s.gate, sizeof(aprs_s.gate)) == APRS_GATE_OK) {
 		host_is_line(aprs_s.gate, strlen(aprs_s.gate));
 		aprs_s.v.igated++;
 	}
-	if (aprs_s.cfg.digi != APRS_DIGI_OFF && !aprs_packet_on() && aprs_s.me_ok && aprs_s.block == APRS_OK) {
+	if (aprs_s.cfg.digi != APRS_DIGI_OFF && answers(now_ms) && aprs_s.me_ok && aprs_s.block == APRS_OK) {
 		ax25_frame_t out;
 		uint8_t buf[AX25_FRAME_MAX];
 		if (aprs_digi(&aprs_s.dedup_digi, &f, &out, &aprs_s.me, aprs_s.cfg.digi, now_ms)) {
@@ -1232,10 +1298,10 @@ bool aprs_rx_listening(void)
 #endif
 }
 
-// The queue's first frame is the host's for the radio's channel (lock held)
+// The queue's first frame is for the radio's channel, the host's or the terminal's (lock held)
 static bool head_packet(void)
 {
-	return CONFIG_PACKET_TNC && aprs_s.qn > 0 && aprs_s.q[2] == K_PACKET;
+	return CONFIG_PACKET_TNC && aprs_s.qn > 0 && on_channel(aprs_s.q[2]);
 }
 
 // The queue's first frame may go out now (lock held)
@@ -1293,7 +1359,7 @@ bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 		// it found it and resets the stuffing count, so taking the tail's extra flags back off is exact. The
 		// packet TNC's frames and ours go to different channels: one kind at a time
 		size_t at = 0;
-		while (ok && n < aprs_s.qn && (aprs_s.q[at + 2u] == K_PACKET) == packet) {
+		while (ok && n < aprs_s.qn && on_channel(aprs_s.q[at + 2u]) == packet) {
 			hdlc_enc_t keep = e;
 			uint16_t len = q_len(at);
 			if (!hdlc_enc_frame(&e, &aprs_s.q[at + QUEUE_HDR], len) || !hdlc_enc_flags(&e, TAIL_FLAGS)) {
@@ -1334,6 +1400,12 @@ void aprs_rf_done(aprs_rf_result_t r, uint32_t now_ms)
 	LOCK();
 	aprs_s.now = now_ms;
 	if (r == APRS_RF_SENT) {
+#if CONFIG_PACKET_TERM
+		for (uint8_t i = 0; i < aprs_s.taken; i++) {
+			size_t at = q_at(i);
+			packet_tx(&aprs_s.q[at + QUEUE_HDR], q_len(at), now_ms);
+		}
+#endif
 		queue_drop(aprs_s.taken);
 		aprs_s.v.rf_sent++;
 	} else {
@@ -1575,6 +1647,10 @@ bool aprs_host_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 		if (!ok) {
 			aprs_s.v.host_dropped++;
 		}
+#if CONFIG_PACKET_FIRST
+		aprs_s.pk_host = aprs_s.pk_host || ok;
+		aprs_s.pk_host_ms = ok ? now_ms : aprs_s.pk_host_ms;
+#endif
 		UNLOCK();
 		return ok;
 	}

@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The RadioFoundry Authors
+// The UI's packet services over core/packet (ui_svc_packet.h)
+#include "config.h"
+#if CONFIG_PACKET_TERM
+#include "ui_svc_packet.h"
+#include "aprs/aprs.h"
+#include "storage/storage.h"
+#include "hal_time.h"
+
+void ui_svc_packet_view(packet_view_t *v)
+{
+	packet_get_view(v);
+}
+
+size_t ui_svc_packet_text(uint32_t at, char *out, size_t max)
+{
+	return packet_text(at, out, max);
+}
+
+bool ui_svc_packet_monitor(uint8_t i, packet_mon_t *out)
+{
+	return packet_monitor(i, out);
+}
+
+uint8_t ui_svc_packet_connect(const char *path)
+{
+	aprs_cfg_t c;
+	aprs_get_cfg(&c);
+	if (!(c.packet && c.kiss && c.rx_on)) {
+		c.packet = c.kiss = c.rx_on = true;
+		aprs_set_cfg(&c, hal_millis());
+	}
+	return (uint8_t)packet_connect(path, hal_millis());
+}
+
+void ui_svc_packet_disconnect(void)
+{
+	packet_disconnect(hal_millis());
+}
+
+bool ui_svc_packet_send(const char *line)
+{
+	return packet_send(line, hal_millis());
+}
+
+bool ui_svc_packet_peer(uint8_t i, char out[PACKET_PEER_MAX + 1])
+{
+	packet_peers_load();
+	return packet_peer(i, out);
+}
+
+static void store_job(void *ctx)
+{
+	(void)ctx;
+	packet_peers_store();
+}
+
+void ui_svc_packet_poll(void)
+{
+	if (packet_peers_changed()) {
+		(void)storage_job_post(store_job, NULL);	// busy with another job: the next tick tries again
+	}
+}
+#endif

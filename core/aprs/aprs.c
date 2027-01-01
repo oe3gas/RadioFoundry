@@ -42,10 +42,19 @@ void aprs_cfg_default(aprs_cfg_t *c)
 	c->rx_on = c->messaging;
 }
 
+// The packet TNC isn't a setting in this build: it is always on, and what it needs with it
+static void always_on(aprs_cfg_t *c)
+{
+	if (CONFIG_PACKET_FIRST) {
+		c->packet = c->kiss = c->rx_on = true;
+	}
+}
+
 // noinline: LTO would copy it into its callers, which costs flash
 static __attribute__((noinline)) void cfg_from_settings(const settings_t *s, aprs_cfg_t *c)
 {
 	aprs_cfg_default(c);
+	always_on(c);
 	if (s->aprs_stored != 1) {
 		return;
 	}
@@ -86,6 +95,7 @@ static __attribute__((noinline)) void cfg_from_settings(const settings_t *s, apr
 	if (c->digi > APRS_DIGI_WIDE) {
 		c->digi = APRS_DIGI_OFF;
 	}
+	always_on(c);
 }
 
 // The position settings share this block (the fixed position, the source, the ambiguity, the DMR GPS Info flag): the
@@ -132,7 +142,7 @@ static void apply_cfg(void)
 	const aprs_cfg_t *c = &aprs_s.cfg;
 	aprs_beacon_cfg_t *b = &aprs_s.bcfg;
 	memset(b, 0, sizeof(*b));
-	b->auto_on = c->tx_on && !aprs_packet_on();	// a packet TNC sends nothing of its own accord
+	b->auto_on = c->tx_on && !aprs_packet_rests(aprs_s.now);	// a packet TNC sends nothing of its own accord
 	b->interval_s = c->interval_s;
 	b->smart = c->smart;
 	b->fast_kmh = 90;
@@ -245,6 +255,9 @@ void aprs_tick(const aprs_radio_t *r, uint32_t now_ms)
 	LOCK();
 	aprs_s.now = now_ms;
 	aprs_ax25_tick(r, now_ms);
+#if CONFIG_PACKET_FIRST
+	aprs_s.bcfg.auto_on = aprs_s.cfg.tx_on && !aprs_packet_rests(now_ms);	// a connection comes and goes
+#endif
 	// The position in use (position.h), exact: the beacon formats apply the ambiguity
 	position_fix_t fx;
 	uint8_t src = position_fix(&fx, now_ms);
@@ -353,6 +366,7 @@ void aprs_get_cfg(aprs_cfg_t *c)
 void aprs_set_cfg(const aprs_cfg_t *c, uint32_t now_ms)
 {
 	aprs_cfg_t v = *c;
+	always_on(&v);
 	if (v.ssid > 15) {
 		v.ssid = APRS_SSID_DEFAULT;
 	}

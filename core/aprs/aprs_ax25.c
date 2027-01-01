@@ -15,6 +15,9 @@
 #include "usbaudio/audio_mux.h"
 #endif
 #include "settings/settings.h"
+#if CONFIG_PACKET_TERM
+#include "packet/packet.h"
+#endif
 
 #define TAIL_FLAGS	3
 #define MIN_FLAGS	8
@@ -36,9 +39,15 @@
 #define MSG_DUP_MS	30000u
 #define IDENT_CHECK_MS	5000u
 
-enum { K_BEACON, K_STATUS, K_MSG, K_ACK, K_HOST, K_GATE, K_DIGI, K_PACKET };	// K_PACKET: the host's, on the radio's channel
+enum { K_BEACON, K_STATUS, K_MSG, K_ACK, K_HOST, K_GATE, K_DIGI,
+       K_PACKET, K_TERM };	// on the radio's channel: the host's, the packet terminal's
 
 static uint8_t rf_block(uint32_t hz);
+
+static inline bool on_channel(uint8_t kind)
+{
+	return kind == K_PACKET || kind == K_TERM;
+}
 
 bool aprs_packet_on(void)
 {
@@ -470,6 +479,23 @@ static bool queue_raw(uint8_t kind, const uint8_t *frame, size_t n)
 	return true;
 }
 
+#if CONFIG_PACKET_TERM
+// The packet terminal's frames (core/packet). A refused one is offered again, so it doesn't count as dropped
+bool aprs_term_queue(const uint8_t *frame, size_t n)
+{
+	return n <= q_room() && aprs_s.pk_block == APRS_OK && queue_raw(K_TERM, frame, n);
+}
+
+static uint8_t term_waiting(void)
+{
+	uint8_t n = 0;
+	for (size_t at = 0; at < aprs_s.q_used; at += QUEUE_HDR + q_len(at)) {
+		n = (uint8_t)(n + (aprs_s.q[at + 2u] == K_TERM ? 1u : 0u));
+	}
+	return n;
+}
+#endif
+
 static void queue_drop(uint8_t count)
 {
 	if (count > aprs_s.qn) {
@@ -634,6 +660,9 @@ void aprs_ax25_init(uint32_t now_ms)
 	aprs_s.k_persist = CSMA_PERSIST;	// k_txdelay 0: the setting's, until the host sends one
 	aprs_s.k_slot = CSMA_SLOT;
 #endif
+#if CONFIG_PACKET_TERM
+	packet_init();
+#endif
 	aprs_s.msg_seq = (uint16_t)(now_ms % 900u);
 }
 
@@ -672,7 +701,7 @@ static void packet_channel(const aprs_radio_t *r)
 	}
 	for (size_t at = 0; at < aprs_s.q_used;) {
 		size_t sz = QUEUE_HDR + q_len(at);
-		bool packet = aprs_s.q[at + 2u] == K_PACKET;
+		bool packet = on_channel(aprs_s.q[at + 2u]);
 		if (packet ? on && !moved && aprs_s.pk_block == APRS_OK : !on || aprs_s.block == APRS_OK) {
 			at += sz;
 			continue;
@@ -724,6 +753,9 @@ void aprs_ax25_tick(const aprs_radio_t *r, uint32_t now_ms)
 	packet_channel(r);
 #else
 	(void)r;
+#endif
+#if CONFIG_PACKET_TERM
+	packet_tick(term_waiting(), now_ms);
 #endif
 }
 
@@ -1017,6 +1049,9 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	if (!ok && aprs_packet_on() && ax25_control_at(frame, n) != 0) {	// connected mode, other protocols: the host's
 		aprs_s.v.rx_frames++;
 		host_emit(KISS_CMD_DATA, frame, n);
+#if CONFIG_PACKET_TERM
+		packet_rx(frame, n, now_ms);
+#endif
 		// The addresses are valid (ax25_control_at), so ax25_decode filled them whatever it made of the rest
 		if (!(aprs_s.me_ok && ax25_addr_equal(&f.src, &aprs_s.me))) {
 			station_update(&f, NULL);
@@ -1033,6 +1068,9 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	}
 	aprs_s.v.rx_frames++;
 	host_emit(KISS_CMD_DATA, frame, n);
+#if CONFIG_PACKET_TERM
+	packet_rx(frame, n, now_ms);
+#endif
 	if (aprs_s.me_ok && ax25_addr_equal(&f.src, &aprs_s.me)) {
 		UNLOCK();
 		return;		// our own packet, digipeated back
@@ -1232,10 +1270,10 @@ bool aprs_rx_listening(void)
 #endif
 }
 
-// The queue's first frame is the host's for the radio's channel (lock held)
+// The queue's first frame is for the radio's channel, the host's or the terminal's (lock held)
 static bool head_packet(void)
 {
-	return CONFIG_PACKET_TNC && aprs_s.qn > 0 && aprs_s.q[2] == K_PACKET;
+	return CONFIG_PACKET_TNC && aprs_s.qn > 0 && on_channel(aprs_s.q[2]);
 }
 
 // The queue's first frame may go out now (lock held)
@@ -1293,7 +1331,7 @@ bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 		// it found it and resets the stuffing count, so taking the tail's extra flags back off is exact. The
 		// packet TNC's frames and ours go to different channels: one kind at a time
 		size_t at = 0;
-		while (ok && n < aprs_s.qn && (aprs_s.q[at + 2u] == K_PACKET) == packet) {
+		while (ok && n < aprs_s.qn && on_channel(aprs_s.q[at + 2u]) == packet) {
 			hdlc_enc_t keep = e;
 			uint16_t len = q_len(at);
 			if (!hdlc_enc_frame(&e, &aprs_s.q[at + QUEUE_HDR], len) || !hdlc_enc_flags(&e, TAIL_FLAGS)) {
@@ -1334,6 +1372,12 @@ void aprs_rf_done(aprs_rf_result_t r, uint32_t now_ms)
 	LOCK();
 	aprs_s.now = now_ms;
 	if (r == APRS_RF_SENT) {
+#if CONFIG_PACKET_TERM
+		for (uint8_t i = 0; i < aprs_s.taken; i++) {
+			size_t at = q_at(i);
+			packet_tx(&aprs_s.q[at + QUEUE_HDR], q_len(at), now_ms);
+		}
+#endif
 		queue_drop(aprs_s.taken);
 		aprs_s.v.rf_sent++;
 	} else {

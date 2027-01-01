@@ -12,6 +12,8 @@
  "variant.amateur.summary": "面向业余无线电，去掉商用功能。",
  "variant.commercial.title": "商用",
  "variant.commercial.summary": "面向商业和公共事业电台，去掉仅供业余使用的功能。",
+ "variant.packet.title": "分组无线电",
+ "variant.packet.summary": "面向 1200 波特分组无线电，电台自带终端，并可作为计算机的 TNC。保留 FM 语音。去掉 DMR 以外的数字语音模式及仅供它们或 DMR 数据使用的功能。",
  "feature.FM.title": "模拟 FM 收发",
  "feature.FM.help": "模拟 FM 收发",
  "feature.SUBTONE.title": "CTCSS / DCS 编解码",

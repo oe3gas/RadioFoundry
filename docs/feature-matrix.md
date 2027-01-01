@@ -311,6 +311,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `APRS_AFSK` | ● | ● | ● | ● | … | ● | ● | ● | ● | ● | ● |
 | `APRS_RX` | ● | ● | ● | ● | … | ● | ● | ● | ○ | ● | ● |
 | `PACKET_TNC` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| `PACKET_TERM` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ✕ | ○ |
 | `APRS_IGATE` | ● | ○ | ● | ● | … | ○ | ● | ● | ○ | ● | ● |
 | `GPS_SKY` | ● | ● | ✕ | ● | ● | ● | ● | ● | ● | ✕ | ✕ |
 | `SATELLITE_TLE` | ● | ● | ● | ● | ● | ● | ● | ● | ○ | ✕ | ● |
@@ -396,6 +397,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | APRS receive: demodulator, station list, digipeater | `APRS_RX` | 10,012 | — | DM-1701: FM receive audio on the I2S stream, squelch gated ([aprs](spec/aprs.md) 5.3). MD-380: not written |
 | GPS screen: sky plot, signal bars, grid locator (Tools > Position) | `GPS_SKY` | 6,200 | 5,332 | Needs GPS. 176 B of RAM |
 | Packet TNC: the KISS TNC carries every AX.25 frame, for connections run by a computer | `PACKET_TNC` | — | — | Needs APRS receive. On by default on the DM-32UV only, where it takes 876 B of flash and 1,368 B of RAM. Not tried on air yet ([aprs](spec/aprs.md) 9.2) |
+| Packet terminal: connections to mailboxes, nodes and stations without a computer, and a monitor | `PACKET_TERM` | — | — | Needs the packet TNC. In the `packet` variant only ([build-config](build-config.md#variants)). About 11 KB of flash and 10 KB of RAM. Not tried on the radio yet ([aprs](spec/aprs.md) 9.3) |
 | APRS iGate rules (with tools/aprs_gate.py) | `APRS_IGATE` | 1,420* | — | Needs APRS receive. DM-1701: off by default |
 
 ## Host link and USB

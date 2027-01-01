@@ -94,7 +94,7 @@ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
 msgid "not set"
 msgstr "未设置"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_satellite.c core/ui/ui_screens.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "关"
@@ -889,7 +889,7 @@ msgctxt "APRS_VALUE_REGION_CUSTOM"
 msgid "Custom"
 msgstr "自定义"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_WHY_NO_CALLSIGN"
 msgid "Set your callsign (the radio name) in qdmr."
 msgstr "请在 qdmr 中设置呼号（电台名）。"
@@ -919,7 +919,7 @@ msgctxt "APRS_BODY_NO_CALLSIGN"
 msgid "No callsign"
 msgstr "无呼号"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_BODY_ON"
 msgid " on "
 msgstr " 于 "
@@ -929,7 +929,7 @@ msgctxt "APRS_BODY_SENDING"
 msgid " (sending)"
 msgstr " （发送中）"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_WHY_PACKET_CHANNEL"
 msgid "Packet: pick an FM channel in a ham band."
 msgstr "分组：请选业余频段的FM信道。"
@@ -959,7 +959,7 @@ msgctxt "APRS_HINT_TYPING"
 msgid "0-9 type  OK set  Back"
 msgstr "0-9 输入  OK 设定  返回"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "HINT_0_9_PICK_BACK"
 msgid "0-9 pick  Back"
 msgstr "0-9 选  返回"
@@ -1009,7 +1009,7 @@ msgctxt "APRS_LABEL_KISS_ON_USB"
 msgid "KISS on USB"
 msgstr "USB KISS"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_ROW_STATIONS_HEARD"
 msgid "Stations heard"
 msgstr "收到的台站"
@@ -1019,7 +1019,7 @@ msgctxt "APRS_LABEL_MUTE"
 msgid "Mute APRS audio"
 msgstr "APRS静音"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_LABEL_PACKET_TNC"
 msgid "Packet TNC"
 msgstr "分组 TNC"
@@ -1029,7 +1029,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "USB NMEA"
 
-#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_screens.c
 msgctxt "VALUE_ON"
 msgid "On"
 msgstr "开"
@@ -1044,7 +1044,7 @@ msgctxt "APRS_TOAST_SENDING_POSITION"
 msgid "Sending position"
 msgstr "正在发送位置"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_TOAST_SET_CALLSIGN_FIRST"
 msgid "Set your callsign first"
 msgstr "请先设置呼号"
@@ -1079,7 +1079,7 @@ msgctxt "HINT_BACK"
 msgid "Back"
 msgstr "返回"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_EMPTY_NOTHING_HEARD"
 msgid "Nothing heard yet"
 msgstr "尚未收到"
@@ -1109,7 +1109,7 @@ msgctxt "APRS_VALUE_DIRECT"
 msgid "Direct"
 msgstr "直接"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_VALUE_VIA_DIGIPEATER"
 msgid "Via digipeater"
 msgstr "经中继"
@@ -1139,7 +1139,7 @@ msgctxt "APRS_LABEL_PACKETS"
 msgid "Packets"
 msgstr "数据包"
 
-#: core/ui/ui_aprs.c core/ui/ui_bt.c
+#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_packet.c
 msgctxt "HINT_OK_CHOOSE_BACK"
 msgid "OK choose  Back"
 msgstr "OK 选  返回"
@@ -1753,6 +1753,11 @@ msgstr "设置"
 msgctxt "TITLE_ROAMING"
 msgid "Roaming"
 msgstr "漫游"
+
+#: core/ui/ui_find.c core/ui/ui_menus.c core/ui/ui_packet.c
+msgctxt "PACKET_TITLE"
+msgid "Packet radio"
+msgstr "分组无线电"
 
 #: core/ui/ui_find.c
 msgctxt "FIND_ROW_CH"
@@ -5038,6 +5043,236 @@ msgstr "请先备份。新建会清除联系人、呼号和 ID。"
 msgctxt "CPLUG_TITLE_OLD"
 msgid "Old codeplug"
 msgstr "旧电台频率"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EVENT_CONNECTED"
+msgid "Connected"
+msgstr "已连接"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EVENT_RESET"
+msgid "Connection set up again"
+msgstr "连接已重新建立"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EVENT_DISCONNECTED"
+msgid "Disconnected"
+msgstr "已断开"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EVENT_PEER_CLOSED"
+msgid "The station disconnected"
+msgstr "对方台站已断开"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EVENT_REFUSED"
+msgid "The station is busy"
+msgstr "对方台站忙"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EVENT_NO_ANSWER"
+msgid "No answer"
+msgstr "无应答"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EVENT_LOST"
+msgid "Connection lost"
+msgstr "连接中断"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_STATE_CALLING"
+msgid "Calling"
+msgstr "呼叫中"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_STATE_REPEATING"
+msgid "Repeating"
+msgstr "重发中"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_STATE_DISCONNECTING"
+msgid "Disconnecting"
+msgstr "断开中"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_STATE_NOT_CONNECTED"
+msgid "Not connected"
+msgstr "未连接"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_WHY_RECEIVE_ONLY"
+msgid "This radio can only receive packets."
+msgstr "本机只能接收分组。"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TOAST_IN_USE"
+msgid "Disconnect first"
+msgstr "请先断开"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TOAST_BAD_CALL"
+msgid "Not a callsign"
+msgstr "不是呼号"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TOAST_WAIT"
+msgid "Wait: still sending"
+msgstr "请等待发送"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_BODY_FRAMES_HEARD"
+msgid "Frames heard "
+msgstr "收到分组 "
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_BODY_FRAMES_SENT"
+msgid ", sent "
+msgstr ", 发送 "
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_BODY_FRAMES_REPEATED"
+msgid ", repeated "
+msgstr ", 重发 "
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_TERMINAL"
+msgid "Terminal"
+msgstr "对话"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_ROW_CONNECT"
+msgid "Connect to..."
+msgstr "连接到..."
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_MONITOR"
+msgid "Monitor"
+msgstr "监听"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_ROW_DISCONNECT"
+msgid "Disconnect"
+msgstr "断开"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_ROW_TYPE_CALL"
+msgid "Type a callsign"
+msgstr "输入呼号"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_CALL"
+msgid "Callsign, digipeater"
+msgstr "呼号, 中继"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_CONNECT"
+msgid "Connect"
+msgstr "连接"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_MY_MAIL"
+msgid "List my mail"
+msgstr "我的信件"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_LIST"
+msgid "List all mail"
+msgstr "全部信件"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_READ"
+msgid "Read number..."
+msgstr "读取编号..."
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_READ_NEW"
+msgid "Read my new mail"
+msgstr "读取新信件"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_BULLETINS"
+msgid "List bulletins"
+msgstr "公告列表"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_WRITE"
+msgid "Write mail to..."
+msgstr "写信给..."
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_END"
+msgid "End the mail"
+msgstr "结束信件"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_TYPE"
+msgid "Type a line..."
+msgstr "输入一行..."
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_CHAT"
+msgid "Chat boards"
+msgstr "聊天室"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_DELETE"
+msgid "Delete number..."
+msgstr "删除编号..."
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_STATIONS"
+msgid "Stations logged"
+msgstr "台站记录"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_INFO"
+msgid "Info"
+msgstr "信息"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_STOP"
+msgid "Stop the output"
+msgstr "停止输出"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_HELP"
+msgid "Help"
+msgstr "说明"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_COMMANDS"
+msgid "Commands"
+msgstr "命令"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_ROW_TYPE_NUMBER"
+msgid "Type a number"
+msgstr "输入编号"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_NUMBER"
+msgid "Number"
+msgstr "编号"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EMPTY_TERMINAL"
+msgid "OK: connect to a station"
+msgstr "OK: 连接台站"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_TERMINAL"
+msgid "{OK type  * commands  Back|OK type  * menu}"
+msgstr "{OK 输入  * 命令  返回|OK 输入  * 命令}"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_TERMINAL_OFF"
+msgid "OK connect  Back"
+msgstr "OK 连接  返回"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_BODY_BYTES"
+msgid " bytes: "
+msgstr " 字节: "
 
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"

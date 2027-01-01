@@ -92,7 +92,7 @@ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
 msgid "not set"
 msgstr "non défini"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_satellite.c core/ui/ui_screens.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "Désactivé"
@@ -887,7 +887,7 @@ msgctxt "APRS_VALUE_REGION_CUSTOM"
 msgid "Custom"
 msgstr "Personnalisé"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_WHY_NO_CALLSIGN"
 msgid "Set your callsign (the radio name) in qdmr."
 msgstr "Régler indicat. qdmr"
@@ -917,7 +917,7 @@ msgctxt "APRS_BODY_NO_CALLSIGN"
 msgid "No callsign"
 msgstr "Aucun indicatif"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_BODY_ON"
 msgid " on "
 msgstr " sur "
@@ -927,7 +927,7 @@ msgctxt "APRS_BODY_SENDING"
 msgid " (sending)"
 msgstr " (envoi)"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_WHY_PACKET_CHANNEL"
 msgid "Packet: pick an FM channel in a ham band."
 msgstr "Packet : choisir un canal FM radioamateur."
@@ -957,7 +957,7 @@ msgctxt "APRS_HINT_TYPING"
 msgid "0-9 type  OK set  Back"
 msgstr "0-9 saisir  OK val.  Retour"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "HINT_0_9_PICK_BACK"
 msgid "0-9 pick  Back"
 msgstr "0-9 choix  Retour"
@@ -1007,7 +1007,7 @@ msgctxt "APRS_LABEL_KISS_ON_USB"
 msgid "KISS on USB"
 msgstr "KISS via USB"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_ROW_STATIONS_HEARD"
 msgid "Stations heard"
 msgstr "Stations reçues"
@@ -1017,7 +1017,7 @@ msgctxt "APRS_LABEL_MUTE"
 msgid "Mute APRS audio"
 msgstr "Couper son APRS"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_LABEL_PACKET_TNC"
 msgid "Packet TNC"
 msgstr "TNC packet"
@@ -1027,7 +1027,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "NMEA sur USB"
 
-#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_screens.c
 msgctxt "VALUE_ON"
 msgid "On"
 msgstr "Activé"
@@ -1042,7 +1042,7 @@ msgctxt "APRS_TOAST_SENDING_POSITION"
 msgid "Sending position"
 msgstr "Envoi de la position"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_TOAST_SET_CALLSIGN_FIRST"
 msgid "Set your callsign first"
 msgstr "Fixer indicatif d'ab"
@@ -1077,7 +1077,7 @@ msgctxt "HINT_BACK"
 msgid "Back"
 msgstr "Retour"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_EMPTY_NOTHING_HEARD"
 msgid "Nothing heard yet"
 msgstr "Rien entendu"
@@ -1107,7 +1107,7 @@ msgctxt "APRS_VALUE_DIRECT"
 msgid "Direct"
 msgstr "Direct"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c
 msgctxt "APRS_VALUE_VIA_DIGIPEATER"
 msgid "Via digipeater"
 msgstr "Via digipeater"
@@ -1137,7 +1137,7 @@ msgctxt "APRS_LABEL_PACKETS"
 msgid "Packets"
 msgstr "Paquets"
 
-#: core/ui/ui_aprs.c core/ui/ui_bt.c
+#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_packet.c
 msgctxt "HINT_OK_CHOOSE_BACK"
 msgid "OK choose  Back"
 msgstr "OK choisir  Retour"
@@ -1751,6 +1751,11 @@ msgstr "Paramètres"
 msgctxt "TITLE_ROAMING"
 msgid "Roaming"
 msgstr "Roaming"
+
+#: core/ui/ui_find.c core/ui/ui_menus.c core/ui/ui_packet.c
+msgctxt "PACKET_TITLE"
+msgid "Packet radio"
+msgstr "Packet radio"
 
 #: core/ui/ui_find.c
 msgctxt "FIND_ROW_CH"
@@ -5036,6 +5041,236 @@ msgstr "Sauvegardez d'abord. Nouveau efface contacts et ID DMR."
 msgctxt "CPLUG_TITLE_OLD"
 msgid "Old codeplug"
 msgstr "Ancien codeplug"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EVENT_CONNECTED"
+msgid "Connected"
+msgstr "Connecté"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EVENT_RESET"
+msgid "Connection set up again"
+msgstr "Connexion refaite"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EVENT_DISCONNECTED"
+msgid "Disconnected"
+msgstr "Déconnecté"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EVENT_PEER_CLOSED"
+msgid "The station disconnected"
+msgstr "La station a déconnecté"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EVENT_REFUSED"
+msgid "The station is busy"
+msgstr "La station est occupée"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EVENT_NO_ANSWER"
+msgid "No answer"
+msgstr "Pas de réponse"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EVENT_LOST"
+msgid "Connection lost"
+msgstr "Connexion perdue"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_STATE_CALLING"
+msgid "Calling"
+msgstr "Appel"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_STATE_REPEATING"
+msgid "Repeating"
+msgstr "Répétition"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_STATE_DISCONNECTING"
+msgid "Disconnecting"
+msgstr "Déconnexion"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_STATE_NOT_CONNECTED"
+msgid "Not connected"
+msgstr "Non connecté"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_WHY_RECEIVE_ONLY"
+msgid "This radio can only receive packets."
+msgstr "Cette radio ne peut que recevoir le packet."
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TOAST_IN_USE"
+msgid "Disconnect first"
+msgstr "Déconnectez d'abord"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TOAST_BAD_CALL"
+msgid "Not a callsign"
+msgstr "Indicatif invalide"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TOAST_WAIT"
+msgid "Wait: still sending"
+msgstr "Attendez : envoi"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_BODY_FRAMES_HEARD"
+msgid "Frames heard "
+msgstr "Trames reçues "
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_BODY_FRAMES_SENT"
+msgid ", sent "
+msgstr ", émises "
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_BODY_FRAMES_REPEATED"
+msgid ", repeated "
+msgstr ", répétées "
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_TERMINAL"
+msgid "Terminal"
+msgstr "Terminal"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_ROW_CONNECT"
+msgid "Connect to..."
+msgstr "Connecter à..."
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_MONITOR"
+msgid "Monitor"
+msgstr "Moniteur"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_ROW_DISCONNECT"
+msgid "Disconnect"
+msgstr "Déconnecter"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_ROW_TYPE_CALL"
+msgid "Type a callsign"
+msgstr "Saisir un indicatif"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_CALL"
+msgid "Callsign, digipeater"
+msgstr "Indicatif, digi"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_CONNECT"
+msgid "Connect"
+msgstr "Connecter"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_MY_MAIL"
+msgid "List my mail"
+msgstr "Lister mon courrier"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_LIST"
+msgid "List all mail"
+msgstr "Lister tout"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_READ"
+msgid "Read number..."
+msgstr "Lire numéro..."
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_READ_NEW"
+msgid "Read my new mail"
+msgstr "Lire mes nouveaux"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_BULLETINS"
+msgid "List bulletins"
+msgstr "Lister bulletins"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_WRITE"
+msgid "Write mail to..."
+msgstr "Écrire à..."
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_END"
+msgid "End the mail"
+msgstr "Finir le message"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_TYPE"
+msgid "Type a line..."
+msgstr "Saisir une ligne..."
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_CHAT"
+msgid "Chat boards"
+msgstr "Salons de chat"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_DELETE"
+msgid "Delete number..."
+msgstr "Effacer numéro..."
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_STATIONS"
+msgid "Stations logged"
+msgstr "Stations du log"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_INFO"
+msgid "Info"
+msgstr "Infos"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_STOP"
+msgid "Stop the output"
+msgstr "Arrêter l'envoi"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_CMD_HELP"
+msgid "Help"
+msgstr "Aide"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_COMMANDS"
+msgid "Commands"
+msgstr "Commandes"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_ROW_TYPE_NUMBER"
+msgid "Type a number"
+msgstr "Saisir un numéro"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_NUMBER"
+msgid "Number"
+msgstr "Numéro"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_EMPTY_TERMINAL"
+msgid "OK: connect to a station"
+msgstr "OK : connecter une station"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_TERMINAL"
+msgid "{OK type  * commands  Back|OK type  * menu}"
+msgstr "{OK texte  * commandes  Retour|OK texte  * menu}"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_TERMINAL_OFF"
+msgid "OK connect  Back"
+msgstr "OK connecter  Retour"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_BODY_BYTES"
+msgid " bytes: "
+msgstr " octets : "
 
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"

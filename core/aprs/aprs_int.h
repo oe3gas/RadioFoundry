@@ -150,6 +150,11 @@ void aprs_ax25_tick(const aprs_radio_t *r, uint32_t now_ms);
 // A beacon is due (lock held): the packet is built, queued for RF when rf says so and RF isn't blocked, and sent to
 // APRS-IS when that is on. True when it went anywhere
 bool aprs_ax25_beacon(const position_fix_t *f, bool rf);
+#if CONFIG_PACKET_TERM
+// A frame of the packet terminal's (core/packet, lock held) into the queue, for the radio's channel: false when there is
+// no room or the channel can't send packets
+bool aprs_term_queue(const uint8_t *frame, size_t n);
+#endif
 // Every tick, lock held, after the beacon triggers: the message waiting for its ack, and this half's view fields
 void aprs_ax25_service(void);
 // "Send now" has somewhere to go on this half (lock held)

@@ -107,6 +107,7 @@
 #include "hotspot/hotspot.h"
 #include "stubentry/stub_entry.h"
 #include "ui/ui_svc_aprs.h"
+#include "ui/ui_svc_packet.h"
 #include "dmr/dmrDataService.h"
 #include "codeplug/codeplug_tag.h"
 #if CONFIG_P25
@@ -559,8 +560,14 @@ static struct {
 	aprs_cfg_t cfg;
 	uint32_t sent;
 } aprs_sim;
+#if CONFIG_PACKET_TERM
+static void pkt_sim_reset(void);
+#endif
 static void aprs_sim_reset(void)
 {
+#if CONFIG_PACKET_TERM
+	pkt_sim_reset();
+#endif
 	memset(&aprs_sim, 0, sizeof aprs_sim);
 	aprs_sim.cfg.region = APRS_REGION_NA;
 	aprs_sim.cfg.ssid = 7;
@@ -665,6 +672,92 @@ bool ui_svc_aprs_msg_delete(uint8_t i)
 	aprs_sim.message = false;
 	return true;
 }
+#if CONFIG_PACKET_TERM
+// The packet terminal (core/ui/ui_packet.c): "packetup" the station called answers, "packetno" it doesn't, "packetmail"
+// the mailbox sends a list of mails, "packetlong" a long text, "packetbye" it disconnects
+static struct {
+	packet_view_t v;
+	char text[3000];
+	bool peer;
+} pkt_sim;
+static void pkt_sim_reset(void) { memset(&pkt_sim, 0, sizeof pkt_sim); }
+static void pkt_say(const char *t)
+{
+	size_t n = strlen(t);
+	if (pkt_sim.v.text_end + n < sizeof pkt_sim.text) {
+		memcpy(pkt_sim.text + pkt_sim.v.text_end, t, n);
+		pkt_sim.v.text_end += (uint32_t)n;
+	}
+	pkt_sim.v.serial++;
+}
+static void pkt_event(ax25_link_event_t ev)
+{
+	char t[4] = { PACKET_MARK_NOTE, (char)('0' + ev), '\n', 0 };
+	pkt_say(t);
+	pkt_sim.v.state = ev == AX25_LINK_EV_UP ? AX25_LINK_UP : AX25_LINK_OFF;
+	pkt_sim.v.last = (uint8_t)ev;
+	pkt_sim.v.ended = pkt_sim.v.ended || ev != AX25_LINK_EV_UP;
+	pkt_sim.v.up_ms = now_ms;
+}
+void ui_svc_packet_view(packet_view_t *v)
+{
+	*v = pkt_sim.v;
+	v->monitored = aprs_sim.packet ? 3 : 0;
+	v->rx_frames = aprs_sim.packet ? 128 : 0;
+	v->tx_frames = 17;
+}
+size_t ui_svc_packet_text(uint32_t at, char *out, size_t max)
+{
+	size_t n = 0;
+	while (n < max && at < pkt_sim.v.text_end)
+		out[n++] = pkt_sim.text[at++];
+	return n;
+}
+bool ui_svc_packet_monitor(uint8_t i, packet_mon_t *out)
+{
+	static const packet_mon_t m[3] = {
+		{ .tx = true, .control = 0x41, .from = "Q0SIM-7", .to = "Q9BOX-8" },
+		{ .control = 0x22, .pid = 0xF0, .len = 44, .from = "Q9BOX-8", .to = "Q0SIM-7",
+		  .text = "You have 2 new message(s). TinyBox (A,B,H) >" },
+		{ .control = 0x03, .pid = 0xF0, .len = 21, .via = true, .from = "Q4WABC-15", .to = "BEACON", .text = "Node in the mountains" },
+	};
+	if (!aprs_sim.packet || i >= 3)
+		return false;
+	*out = m[i];
+	out->ms = now_ms > 4000u * (i + 1u) ? now_ms - 4000u * (i + 1u) : 0;
+	return true;
+}
+uint8_t ui_svc_packet_connect(const char *path)
+{
+	size_t n = strcspn(path, " ");
+	if (n < 3 || n > 9 || strpbrk(path, "0123456789") == NULL)
+		return PACKET_BAD_CALL;
+	if (pkt_sim.v.state != AX25_LINK_OFF)
+		return PACKET_IN_USE;
+	aprs_sim.cfg.packet = aprs_sim.cfg.kiss = true;
+	memset(pkt_sim.v.peer, 0, sizeof pkt_sim.v.peer);
+	memcpy(pkt_sim.v.peer, path, n);
+	pkt_sim.v.state = AX25_LINK_CONNECTING;
+	pkt_sim.v.serial++;
+	return PACKET_OK;
+}
+void ui_svc_packet_disconnect(void) { pkt_event(AX25_LINK_EV_CLOSED); }
+bool ui_svc_packet_send(const char *line)
+{
+	char t[PACKET_LINE_MAX + 4];
+	snprintf(t, sizeof t, "%c%s\n", PACKET_MARK_OURS, line);
+	pkt_say(t);
+	return true;
+}
+bool ui_svc_packet_peer(uint8_t i, char out[PACKET_PEER_MAX + 1])
+{
+	if (i != 0 || !pkt_sim.peer)
+		return false;
+	strcpy(out, "Q9BOX-8");
+	return true;
+}
+void ui_svc_packet_poll(void) {}
+#endif
 bool hostlink_request_usb_network(bool network) { usb_net = network; return true; }
 bool hostlink_network_mode(void) { return usb_net; }
 static bool netif_up(void) { return usb_net && usb_up; }
@@ -4237,6 +4330,34 @@ static bool run_token(char *t, char *err, size_t len)
 			aprs_sim.cfg.freq_hz = 144930000;
 		return true;
 	}
+#if CONFIG_PACKET_TERM
+	if (strncmp(t, "packet", 6) == 0 && strcmp(t, "packettx") != 0) {
+		if (strcmp(t, "packetpeer") == 0) {		// connected to Q9BOX-8 once before
+			pkt_sim.peer = true;
+		} else if (strcmp(t, "packetup") == 0) {
+			pkt_event(AX25_LINK_EV_UP);
+			pkt_say("Welcome to TinyBox Q9BOX-8, hello Q0SIM.\nYou have 2 new message(s).\nTinyBox (A,B,H,J,K,L,R,S,V,?) >\n");
+		} else if (strcmp(t, "packetno") == 0) {
+			pkt_event(AX25_LINK_EV_NO_ANSWER);
+		} else if (strcmp(t, "packetmail") == 0) {
+			pkt_say("MSG# TS SIZE TO     FROM   DATE   SUBJECT\n"
+				"  12 PN  340 Q0SIM  Q1ABC  260927 Sked 80m tonight\n"
+				"  11 BY  812 ALL    Q3XYZ  260926 Direwolf notes\nTinyBox (A,B,H,J,K,L,R,S,V,?) >\n");
+		} else if (strcmp(t, "packetlong") == 0) {
+			for (int i = 1; i <= 40; i++) {
+				char l[40];
+				snprintf(l, sizeof l, "Text line number %d\n", i);
+				pkt_say(l);
+			}
+		} else if (strcmp(t, "packetbye") == 0) {
+			pkt_event(AX25_LINK_EV_PEER_CLOSED);
+		} else {
+			return false;
+		}
+		advance(200);
+		return true;
+	}
+#endif
 	if (strcmp(t, "crash") == 0 && arg != NULL) {	// crash:on, crash:ask, crash:auto (see crash_sim)
 		crash_sim.have = true;
 		crash_sim.seen = crash_sim.sent = false;

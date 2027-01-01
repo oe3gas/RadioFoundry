@@ -19,6 +19,7 @@
 #include "aprs/kiss.h"
 #include "aprs/aprs_igate.h"
 #include "aprs/afsk.h"
+#include "packet/packet.h"
 #include "radio/tx_limit.h"
 #include "codeplug/codeplug_kv.h"	// the settings area fakes
 #include "fuzz.h"
@@ -291,7 +292,15 @@ int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t
 	{ (void)c; (void)key; (void)buf; (void)max; return -1; }
 uint8_t codeplug_kv_serial(void) { return 0; }
 int codeplug_kv_get(uint16_t key, void *buf, uint16_t max) { (void)key; (void)buf; (void)max; return -1; }
-bool codeplug_kv_write(const codeplug_kv_op_t *ops, uint8_t n) { (void)ops; (void)n; return false; }
+static char kv_peer0[32];	// the packet stations' first record, as written
+bool codeplug_kv_write(const codeplug_kv_op_t *ops, uint8_t n)
+{
+	if (n > 0 && ops[0].key == CODEPLUG_KEY_PACKET_PEER && ops[0].len < sizeof(kv_peer0)) {
+		memcpy(kv_peer0, ops[0].value, ops[0].len);
+		kv_peer0[ops[0].len] = '\0';
+	}
+	return false;
+}
 void storage_lock(void) {}
 void storage_unlock(void) {}
 void storage_quick_lock(void) {}
@@ -3059,6 +3068,142 @@ static void test_packet_heard(void)
 }
 #endif
 
+#if CONFIG_PACKET_TERM
+// --- The packet terminal (aprs.md 9.3) ---
+
+static void test_packet_kinds(void)
+{
+	static const struct { uint8_t c; const char *t; } k[] = { { 0x3F, "SABM" }, { 0x73, "UA" }, { 0x1F, "DM" },
+		{ 0x53, "DISC" }, { 0x97, "FRMR" }, { 0x7F, "SABME" }, { 0x03, "UI" }, { 0x13, "UI" }, { 0x00, "I 0/0" },
+		{ 0xBC, "I 6/5" }, { 0x51, "RR 2" }, { 0x25, "RNR 1" }, { 0xE9, "REJ 7" }, { 0xED, "SREJ 7" }, { 0xFF, "?" } };
+	char out[8];
+	for (size_t i = 0; i < sizeof(k) / sizeof(k[0]); i++) {
+		ax25_link_kind(k[i].c, out);
+		CHECK(strcmp(out, k[i].t) == 0);
+	}
+}
+
+// A frame of the box's on the air, with its text
+static void box_sends(uint8_t ctl, const char *text)
+{
+	uint8_t c[2] = { ctl, 0xF0 };
+	size_t n = text != NULL ? strlen(text) : 0;
+	pk_rx_len = (uint16_t)pk_build(pk_rx, "Q9BOX-8", "Q1TST-5", c, text != NULL ? 2 : 1, n);
+	if (text != NULL) {
+		memcpy(pk_rx + pk_rx_len - n, text, n);
+	}
+	run(50);
+}
+
+// The control byte of the one frame the next transmission has, -1: none comes
+static int next_sent(uint32_t ms)
+{
+	uint8_t got[8][AX25_FRAME_MAX];
+	size_t len[8];
+	if (!wait_start(hw.starts + 1, ms)) {
+		return -1;
+	}
+	int k = pk_sent(got, len, 8);
+	wait_idle();
+	return k == 1 ? got[0][14] : -2;
+}
+
+static void term_is(const char *want)
+{
+	char t[200];
+	size_t n = packet_text(0, t, sizeof(t) - 1);
+	t[n] = '\0';
+	CHECK(strcmp(t, want) == 0);
+}
+
+static void test_packet_terminal(void)
+{
+	enum { PR_HZ = 144950000 };
+	hal_afsk_t rx = { .tx_start = a_tx_start, .tx_busy = a_tx_busy, .tx_stop = a_tx_stop, .rx_start = pk_start,
+			  .rx_stop = pk_stop, .rx_frame = pk_frame };
+	hal_afsk_t was = fake_afsk;
+	packet_view_t v;
+	packet_mon_t m;
+	char peer[PACKET_PEER_MAX + 1];
+	reset();
+	fake_afsk = rx;
+	chan.rx_hz = chan.tx_hz = PR_HZ;
+	pk_setup();
+	aprs_cfg_t c;
+	aprs_get_cfg(&c);
+	c.ssid = 5;
+	aprs_set_cfg(&c, now);
+	CHECK(packet_connect("", now) == PACKET_BAD_CALL && packet_connect("Q9BOX-16", now) == PACKET_BAD_CALL);
+	CHECK(packet_connect("Q1TST-5", now) == PACKET_BAD_CALL);	// ourselves
+	CHECK(!packet_send("L", now));
+	// Silent while it isn't connected: that SSID may be a computer's
+	box_sends(0x3F, NULL);
+	CHECK(next_sent(3000) == -1);
+	packet_get_view(&v);
+	CHECK(v.rx_frames == 1 && v.monitored == 1 && packet_monitor(0, &m) && !m.tx && strcmp(m.from, "Q9BOX-8") == 0 &&
+	      strcmp(m.to, "Q1TST-5") == 0 && m.control == 0x3F && !packet_monitor(1, &m));
+	// Connect: on the channel's frequency, from our callsign with its SSID
+	CHECK(packet_connect("q9box-8", now) == PACKET_OK && packet_connect("Q9BOX-8", now) == PACKET_IN_USE);
+	CHECK(next_sent(6000) == 0x3F && hw.tx_hz == PR_HZ);
+	run(100);
+	CHECK(packet_monitor(0, &m) && m.tx && strcmp(m.from, "Q1TST-5") == 0);
+	CHECK(!packet_peers_changed());
+	box_sends(0x73, NULL);
+	packet_get_view(&v);
+	CHECK(v.state == AX25_LINK_UP && strcmp(v.peer, "Q9BOX-8") == 0);
+	CHECK(packet_peers() == 1 && packet_peer(0, peer) && strcmp(peer, "Q9BOX-8") == 0 && packet_peers_changed());
+	packet_peers_store();
+	CHECK(strcmp(kv_peer0, "Q9BOX-8") == 0 && !packet_peers_changed());
+	// Text in: line ends, UTF-8 over two frames, Latin-1, control characters; a computer gets the same frames
+	box_sends(0x00, "Gr\xC3");
+	box_sends(0x02, "\xBC\xC3\x9F\xE4\r\nA\nB\x01\x07\xE2\x80\x93\tC >");
+	term_is("\x02" "0\nGr\xFC\xDF\xE4\nA\nB- C >");
+	CHECK(next_sent(6000) == 0x41);
+	// A line out
+	CHECK(packet_send("LM", now) && next_sent(6000) == 0x40);
+	term_is("\x02" "0\nGr\xFC\xDF\xE4\nA\nB- C >\n\x01LM\n");
+	packet_get_view(&v);
+	CHECK(v.waiting == 1);
+	box_sends(0x21, NULL);
+	packet_get_view(&v);
+	CHECK(v.waiting == 0);
+	CHECK(packet_monitor(1, &m) && m.len == 3 && strcmp(m.text, "LM ") == 0);
+	// A frame the radio sends isn't the computer's
+	packet_disconnect(now);
+	CHECK(next_sent(6000) == 0x53);
+	box_sends(0x73, NULL);
+	packet_get_view(&v);
+	CHECK(v.state == AX25_LINK_OFF && v.ended && v.last == AX25_LINK_EV_CLOSED);
+	// Over a digipeater, and the packet TNC switched off under a connection
+	CHECK(packet_connect("Q9BOX-8, Q3DIG-1", now) == PACKET_OK && next_sent(6000) != -1);
+	aprs_get_cfg(&c);
+	c.packet = false;
+	aprs_set_cfg(&c, now);
+	run(200);
+	packet_get_view(&v);
+	CHECK(v.state == AX25_LINK_OFF);
+	// The text keeps its last PACKET_TEXT_MAX characters
+	c.packet = true;
+	aprs_set_cfg(&c, now);
+	run(100);
+	CHECK(packet_connect("Q9BOX-8", now) == PACKET_OK && next_sent(6000) == 0x3F);
+	box_sends(0x73, NULL);
+	char line[101];
+	memset(line, 'z', 99);
+	line[99] = '\r';
+	line[100] = '\0';
+	for (int i = 0; i < 80; i++) {
+		box_sends((uint8_t)((i & 7) << 1), line);
+	}
+	packet_get_view(&v);
+	char last[2];
+	CHECK(v.text_end - v.text_start == PACKET_TEXT_MAX && packet_text(v.text_end - 2, last, 2) == 2 && last[0] == 'z' &&
+	      last[1] == '\n' && packet_text(v.text_start - 1, last, 2) == 0);
+	CHECK(v.monitored == PACKET_MONITOR);
+	fake_afsk = was;
+}
+#endif
+
 int main(void)
 {
 	test_defaults();
@@ -3086,6 +3231,10 @@ int main(void)
 	test_packet_tnc();
 	test_packet_channel();
 	test_packet_heard();
+#endif
+#if CONFIG_PACKET_TERM
+	test_packet_kinds();
+	test_packet_terminal();
 #endif
 	test_queue_pool();
 	test_messages();

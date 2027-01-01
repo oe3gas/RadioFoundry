@@ -51,6 +51,12 @@ typedef enum {
 	// Settings > Connections > Bluetooth (UI_BT, ui_bt.c): the page, a search's devices, the paired devices, one,
 	// and the question for a device that linked unasked
 	SCR_BT, SCR_BT_FOUND, SCR_BT_PAIRED, SCR_BT_DEVICE, SCR_BT_ASK, SCR_BT_FORGET_ALL,
+#if CONFIG_PACKET_TERM
+	// Packet radio without a computer (ui_packet.c): the overview, the stations to connect to, the terminal, its
+	// commands, a number picked from a list, a line typed, the monitor and one frame of it (ui_packet_tick: in a row)
+	SCR_PACKET, SCR_PACKET_CONNECT, SCR_PACKET_TERM, SCR_PACKET_MENU, SCR_PACKET_PICK, SCR_PACKET_TEXT, SCR_PACKET_MON,
+	SCR_PACKET_FRAME,
+#endif
 #if CONFIG_BACKLIGHT_TEST
 	SCR_BL_TEST,			// Settings > Advanced > Backlight tests
 #endif
@@ -68,6 +74,7 @@ typedef enum {
 #define SF_FIND		0x10u	// digits type the query (Find)
 #define SF_NO_STRIP	0x20u	// no status strip while the radio is idle (About: the owner's call); RX / TX bring it back
 #define SF_HINT_FN	0x40u	// the hint is built when drawn (hint_fn), not a marked text (hint)
+#define SF_OWN_QUICK	0x80u	// QUICK is the screen's own key here, not quick settings
 
 typedef struct {
 	uint8_t scr;
@@ -142,6 +149,13 @@ typedef struct {
 	const ui_filter_def_t *filter;			// SF_FILTER: the rows before filtering (NULL: not a filtered list)
 } ui_scr_def_t;
 
+#if CONFIG_PACKET_TERM
+// Packet radio's typed texts (ui_menus.c): done runs once the text is kept and reads it with ui_menus_packet_typed
+enum { UI_PACKET_TEXT_LINE, UI_PACKET_TEXT_CALL, UI_PACKET_TEXT_NUMBER };	// starts in abc, ABC, 123
+void ui_menus_packet_text(tr_id_t title, uint8_t max, uint8_t kind, void (*done)(void));
+const char *ui_menus_packet_typed(void);
+void ui_packet_tick(void);	// every UI tick (ui_packet.c)
+#endif
 #if CONFIG_YSF
 // Rooms (ui_rooms.c): open its page, or say it needs a YSF channel
 void ui_rooms_open(void);

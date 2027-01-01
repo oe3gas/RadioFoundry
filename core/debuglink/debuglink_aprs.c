@@ -12,6 +12,7 @@
 #if CONFIG_APRS
 #include "hal_time.h"
 #include "aprs/aprs.h"
+#include "packet/packet.h"
 #include "board.h"
 #include "aprs/aprs_beacon.h"
 
@@ -51,6 +52,14 @@ static void view_rx(dl_text_t *t)
 	aprs_get_view(&v);
 	dl_text(t, "aprs.packet_on=%u\naprs.packet_block=%s\naprs.packet_hz=%u\n", v.packet, word(v.packet_block, blocks, 7),
 		(unsigned)v.packet_hz);
+#endif
+#if CONFIG_PACKET_TERM
+	static const char *const states[] = { "off", "connecting", "up", "recovery", "closing" };
+	packet_view_t p;
+	packet_get_view(&p);
+	dl_text(t, "aprs.term_state=%s\naprs.term_peer=%s\naprs.term_waiting=%u\naprs.term_retries=%u\n",
+		word(p.state, states, sizeof states / sizeof states[0]), p.peer, p.waiting, (unsigned)p.retries);
+	dl_text(t, "aprs.term_rx_frames=%u\naprs.term_tx_frames=%u\n", (unsigned)p.rx_frames, (unsigned)p.tx_frames);
 #endif
 #if CONFIG_APRS_RX
 	aprs_rx_stats_t rs;

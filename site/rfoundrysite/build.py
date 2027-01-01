@@ -127,9 +127,9 @@ class Site:
 				self.warn("feature %s has no row in docs/feature-matrix.md" % f["name"])
 				f["group"], f["title"], f["bytes"], f["notes"] = "Other", f["name"], {}, ""
 		for v in self.variants:
-			for off in v["off"]:
-				if off["name"] not in self.fmap:
-					raise repo.SourceError("variant %s turns off unknown switch %s" % (v["id"], off["name"]))
+			for name in [off["name"] for off in v["off"]] + v["on"]:
+				if name not in self.fmap:
+					raise repo.SourceError("variant %s sets unknown switch %s" % (v["id"], name))
 		for name, entry in self.screens["screens"].items():
 			if entry["group"] not in self.screens["groups"]:
 				self.warn("site/data/screens.json: screen %s has group %s, not in \"groups\"" % (name, entry["group"]))

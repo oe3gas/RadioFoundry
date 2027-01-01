@@ -103,7 +103,7 @@ with the DMR backend alone.
 - A hard minimum of 30 s between automatic beacons (`AUTO_MIN_S`), 10 s for any configuration
   (`APRS_MIN_INTERVAL_FLOOR_S`), and "send now" pressed again within 5 s is ignored.
 - Frames from the host (KISS) must carry our callsign (any SSID) as the source and are rate limited: a burst of 3,
-  then one per 10 s.
+  then one per 10 s. The packet TNC (section 9.2) replaces both rules.
 - CSMA before every RF transmission (section 6); our own PTT always wins (an APRS transmission is aborted, the
   channel restored).
 - iGate transmit (IS -> RF) only for messages to stations heard directly in the last 30 minutes (section 9.1).
@@ -217,7 +217,7 @@ Received FM audio comes from one of two places (`aprs.c`, `rx_service`):
    too late.
 
 The path runs while the receive setting is on, the radio receives FM on the APRS frequency (`aprs_cfg_freq`: the
-region's, or the custom one) and no APRS transmission is under way. Anywhere else the stream is left alone: a
+region's, or the custom one; with the packet TNC on, any FM channel, 9.2) and no APRS transmission is under way. Anywhere else the stream is left alone: a
 repeater channel's audio isn't APRS, and battery saving would be blocked for nothing. While it runs, battery saving
 (`radio-features.md`) stays off: a sleeping receiver misses packets, and the squelch closes only after 300 ms of
 noise readings over the line (`RADIO_SQL_CLOSE_POLLS_APRS`) instead of 50 ms. A board whose decoder audio doesn't
@@ -396,7 +396,7 @@ UDP port 3334 in USB network mode, where the host port runs over the network). T
 (`HOSTLINK_TNC`) holds while frames flow and ends after 30 s idle, like the hotspot and CPS modes.
 
 Port 0 only. DATA frames are checked (section 3) and queued for RF; TXDELAY, PERSIST and SLOTTIME are accepted and
-ignored (the engine's own CSMA applies); SetHardware 'G' carries an APRS-IS line, 'N' an NMEA sentence. To the host:
+ignored (the engine's own CSMA applies) unless the packet TNC is on (9.2); SetHardware 'G' carries an APRS-IS line, 'N' an NMEA sentence. To the host:
 received frames (RX builds) as KISS DATA, and lines for APRS-IS as SetHardware 'G'.
 
 The serial port and KISS over TCP ([tcp-services.md](tcp-services.md) 4) share one KISS decoder. While one input is
@@ -428,6 +428,47 @@ in the radio's own APRS-IS client (`CONFIG_NET_APRSIS`, `tcp-services.md` 7), wh
   our call inserted before the WIDE entry, marked used (traced), the hop count decremented; duplicates suppressed
   for 30 s.
 
+### 9.2 Packet TNC
+
+`CONFIG_PACKET_TNC` (off by default) adds a setting, Packet TNC (off), that makes the KISS TNC transparent, so an
+AX.25 stack on the computer can run connected mode packet radio through the radio. It is in use while KISS on USB is on
+too (`aprs_packet_on`); turning it on in the menu turns KISS on.
+
+| | KISS TNC | Packet TNC |
+|---|---|---|
+| Channel | the APRS frequency | the channel or VFO the user is on |
+| Frames from the host | UI frames from our callsign | every frame with a valid address field, unchanged |
+| Frames to the host | UI frames with PID F0 | every frame with a valid address field and FCS |
+| Rate limit | a burst of 3, then one per 10 s | none: the host paces |
+| Queue | 2 frames in 480 B | 8 frames in 1,328 B: a window of four 256 B frames |
+| One transmission | up to 3.4 s | up to 6.8 s: two 256 B frames |
+| TXDELAY, PERSIST, SLOTTIME | ignored | used (TXDELAY 50-1000 ms, SLOTTIME at least 30 ms), until the radio restarts |
+| After a busy channel or an abort | tried again after 15 s | tried again after 0.5 s |
+| Given up | after 3 tries | the same: 30 s on a busy channel |
+
+- The host's frames are keyed as PTT would be: on the selected channel's transmit frequency and width, after listening
+  on its receive frequency (`job.packet`, `radio_sm.c` `packet_channel`). No subtone is sent, and the APRS page's Power
+  applies. The APRS frequency is for the radio's own packets, and each transmission holds frames of one kind only.
+- A channel that isn't FM, is receive only, belongs to a scan or lies outside the amateur bands takes no frames: they are
+  refused (`aprs.host_dropped`), and the APRS page says so. Frames still waiting when the user changes the channel are
+  dropped (`aprs.txq_dropped`), not sent on the new one. In dual watch the selected channel counts; frames wait while
+  the receiver is on the other.
+- The receive path (section 5.3) runs on every such FM channel, not only on the APRS frequency. Mute APRS audio stays
+  with the APRS frequency.
+- While the host's frames are on the air the status shows `AX25 PR TX` (`radio_view_t.packet_tx`), for the radio's own
+  packets `TX APRS`. An APRS frame from the host counts as the host's.
+- Every station heard goes into Stations heard. One whose last frame was not APRS (connected mode, another protocol,
+  text the APRS parser makes nothing of) is marked PR there; a position it sent by APRS stays. No RAM: a flag bit.
+- What stays: the amateur bands, a callsign set in the radio, carrier sense before each transmission, PTT first.
+- The radio sends nothing of its own accord: automatic beacons, message acks, the digipeater and the iGate rest. What the
+  user sends from the menu still goes out. UI frames still fill the messages.
+- A job waiting for a clear channel doesn't retune, and the receiver goes on decoding (`aprs_stays`): the station holding the channel may be the one the
+  host is connected to.
+- The deframer takes frames from 15 bytes (two addresses and a control byte: SABM, UA, DISC, RR) in every build. Without
+  the packet TNC such a frame counts in `aprs.rx_bad`.
+
+Untested on the air.
+
 ## 10. UI
 
 Tools > APRS (`ui_aprs.c`): the body shows the callsign and frequency, why nothing can be sent (no callsign, no
@@ -446,7 +487,8 @@ its distance and compass point from ours, `position_now` as DMR GPS Info uses it
 left out first when the row is too narrow, and nothing without a position on either side; that row's age is the
 position's, `pos_ms`, else the last packet's. An object's or item's position is not stored as its sender's; a
 station's position is dropped at 24 h, `STATION_POS_MS`, so its age never wraps). On a radio without
-`board.afsk`, Power, Path and SSID are dimmed, and so is Frequency unless the build receives APRS. SSID (the last
+`board.afsk`, Power, Path and SSID are dimmed, and so is Frequency unless the build receives APRS. With `CONFIG_PACKET_TNC`, Packet TNC
+(9.2) is the row before SSID. SSID (the last
 row, so the rows above keep their digits): 0-15, OK steps up and wraps 15 to 0, a long OK steps down.
 
 The page shows the rows the build has:
@@ -493,7 +535,7 @@ debug link (`rfoundry_debug.py aprs set`) and later by qdmr through the native c
 
 `settings_t` (`core/settings/settings.h`), taken only when `aprs_stored` is 1, else the defaults: `aprs_flags`
 (TX, SmartBeaconing, compressed, after PTT, boot, KISS, narrow, RX), `aprs_flags2` (iGate, iGate TX, messaging, UDT,
-to APRS-IS, mute; the DMR and YSF position bits are the position service's), `aprs_region`, `aprs_ssid`, `aprs_freq_hz`, `aprs_dmr_dst`, `aprs_interval_s`, `aprs_distance_m`,
+to APRS-IS, mute; the DMR and YSF position bits are the position service's), `aprs_region`, `aprs_ssid` (bit 7: the packet TNC, 9.2; firmware without it then uses the default SSID), `aprs_freq_hz`, `aprs_dmr_dst`, `aprs_interval_s`, `aprs_distance_m`,
 `aprs_symbol`, `aprs_path`, `aprs_level`, `aprs_power` (0 = the radio's current level, n = the board's level n - 1),
 `aprs_txdelay`, `aprs_misc` bits 0-3 (via, digipeater). The position fields in the same record (`aprs_lat`,
 `aprs_lon`, `aprs_alt_m`, `aprs_pos_src`, the DMR GPS Info flag, `aprs_misc` bits 4-7) are the position service's

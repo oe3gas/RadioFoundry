@@ -291,6 +291,7 @@ enum {
 	DL_APRS_F_AMBIGUITY,		// position ambiguity 0-4 (APRS101 ch. 8), for APRS packets and DMR reports
 	DL_APRS_F_MUTE,			// the speaker silent on the APRS frequency 0/1
 	DL_APRS_F_YSF_GPS,		// our position in YSF DN calls 0/1
+	DL_APRS_F_PACKET,		// the KISS TNC transparent for a computer's AX.25 stack 0/1 (CONFIG_PACKET_TNC)
 };
 
 // DL_CMD_SNMP operations (first payload byte; docs/spec/debuglink.md 3.17)

@@ -20,6 +20,9 @@ static const char *word(uint8_t v, const char *const *names, uint8_t n)
 	return v < n ? names[v] : "?";
 }
 
+// aprs_block_t
+static const char *const blocks[] = { "ok", "no_call", "no_freq", "not_amateur", "no_position", "no_afsk", "busy" };
+
 static void view_settings(dl_text_t *t)
 {
 	static const char *const vias[] = { "rf", "dmr", "both" };
@@ -35,14 +38,20 @@ static void view_settings(dl_text_t *t)
 		"set.aprs_power=%u\n", c.boot, c.level, c.txdelay, word(c.via, vias, 3), (unsigned)c.dmr_dst, c.power);
 	dl_text(t, "set.aprs_dmr_udt=%u\nset.aprs_kiss=%u\nset.aprs_rx=%u\nset.aprs_igate=%u\n",
 		c.dmr_udt, c.kiss, c.rx_on, c.igate);
-	dl_text(t, "set.aprs_igate_tx=%u\nset.aprs_digi=%u\nset.aprs_to_is=%u\nset.aprs_mute=%u\n", c.igate_tx, c.digi, c.to_is,
-		c.mute);
+	dl_text(t, "set.aprs_igate_tx=%u\nset.aprs_digi=%u\nset.aprs_to_is=%u\nset.aprs_mute=%u\nset.aprs_packet=%u\n", c.igate_tx, c.digi,
+		c.to_is, c.mute, c.packet);
 }
 
 // The receiver's counters and the newest message, in a section of their own: in the aprs section they outgrew a reply
 static void view_rx(dl_text_t *t)
 {
 	dl_text(t, "aprs.built=1\naprs.rx_built=%u\n", CONFIG_APRS_RX);
+#if CONFIG_PACKET_TNC
+	aprs_view_t v;
+	aprs_get_view(&v);
+	dl_text(t, "aprs.packet_on=%u\naprs.packet_block=%s\naprs.packet_hz=%u\n", v.packet, word(v.packet_block, blocks, 7),
+		(unsigned)v.packet_hz);
+#endif
 #if CONFIG_APRS_RX
 	aprs_rx_stats_t rs;
 	aprs_rx_stats(&rs);
@@ -64,8 +73,6 @@ static void view_rx(dl_text_t *t)
 
 void debuglink_view_aprs(uint8_t part, dl_text_t *t)
 {
-	static const char *const blocks[] = { "ok", "no_call", "no_freq", "not_amateur", "no_position", "no_afsk",
-					      "busy" };
 	static const char *const srcs[] = { "none", "gps", "host", "fixed" };
 	static const char *const fails[] = { "none", "busy", "aborted", "no_key", "no_afsk", "timeout" };
 	static const char *const whys[] = { "none", "interval", "smart", "turn", "distance", "ptt", "manual", "boot" };
@@ -169,6 +176,9 @@ static uint8_t set_field(uint8_t field, uint32_t val)
 	case DL_APRS_F_DIGI: c.digi = (uint8_t)val; break;
 	case DL_APRS_F_TO_IS: c.to_is = val != 0; break;
 	case DL_APRS_F_MUTE: c.mute = val != 0; break;
+#if CONFIG_PACKET_TNC
+	case DL_APRS_F_PACKET: c.packet = val != 0; break;
+#endif
 	case DL_APRS_F_POWER:
 		if (val > board.power_count) {
 			return DL_ST_BAD_ARG;

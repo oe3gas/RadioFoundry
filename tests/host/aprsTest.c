@@ -154,6 +154,32 @@ static void test_hdlc(void)
 		got += hdlc_dec_bit(&d, hdlc_tone_bit(tones, i));
 	}
 	CHECK(got == 0 && d.fcs_errors + d.aborts >= 1, "bad bit got %zu", got);
+	// The shortest AX.25 frame: two addresses and a control byte (SABM, UA, DISC, RR), 15 bytes
+	n = make_frame("Q0TEST>Q1TST:", frame, sizeof(frame)) - 1u;	// no PID
+	frame[n - 1u] = 0x3F;	// SABM
+	CHECK(n == 15u && ax25_control_at(frame, n) == 14u, "short frame %zu", n);
+	hdlc_enc_init(&e, tones, sizeof(tones));
+	CHECK(hdlc_enc_flags(&e, 4) && hdlc_enc_frame(&e, frame, n) && hdlc_enc_flags(&e, 2), "encode short");
+	hdlc_dec_init(&d);
+	got = 0;
+	same = false;
+	for (uint32_t i = 0; i < e.nbits; i++) {
+		size_t k = hdlc_dec_bit(&d, hdlc_tone_bit(tones, i));
+		if (k) {
+			got = k;
+			same = k == n && memcmp(d.buf, frame, n) == 0;
+		}
+	}
+	CHECK(got == n && same, "decode short got %zu", got);
+	CHECK(ax25_control_at(frame, 14) == 0, "no control byte");
+	frame[13] &= 0xFEu;	// no last address
+	CHECK(ax25_control_at(frame, n) == 0, "address field without an end");
+	frame[13] |= 1u;
+	frame[7] = 0x02;	// not a callsign's character
+	CHECK(ax25_control_at(frame, n) == 0, "bad address");
+	frame[7] = 'Q' << 1;
+	frame[6] |= 1u;		// one address only
+	CHECK(ax25_control_at(frame, n) == 0, "one address");
 	CHECK(hdlc_flags_for_ms(300, 1200, 2) == 45, "flags 300 ms %u", hdlc_flags_for_ms(300, 1200, 2));
 	// the first bits: a flag 0x7E LSB first is 0 1 1 1 1 1 1 0; from mark, a 0 changes the tone (NRZI)
 	hdlc_enc_init(&e, tones, sizeof(tones));

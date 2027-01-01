@@ -6672,504 +6672,504 @@ msgstr "该邀请已失效"
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_TERMINAL_ONLY"
 msgid "No TinyBox: use the terminal"
-msgstr ""
+msgstr "不是 TinyBox: 请用对话"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_NOT_LOGGED_IN"
 msgid "Not logged in yet"
-msgstr ""
+msgstr "尚未接入"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_SEND"
 msgid "send"
-msgstr ""
+msgstr "发送"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TITLE_MAIL"
 msgid "Mail"
-msgstr ""
+msgstr "信件"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_CHAT"
 msgid "Chat"
-msgstr ""
+msgstr "聊天"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_BULLETINS"
 msgid "Bulletins"
-msgstr ""
+msgstr "公告"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_STATIONS"
 msgid "Stations"
-msgstr ""
+msgstr "台站"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_WRITE"
 msgid "Write"
-msgstr ""
+msgstr "写信"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_SYNC"
 msgid "Sync"
-msgstr ""
+msgstr "同步"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_HANG_UP"
 msgid "Hang up"
-msgstr ""
+msgstr "断开"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_MORE"
 msgid "More"
-msgstr ""
+msgstr "更多"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_HOME"
 msgid "0 more  Back"
-msgstr ""
+msgstr "0 更多  返回"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_KEY_UNSAVED"
 msgid "The radio's key can't be saved now. Trying again."
-msgstr ""
+msgstr "现在无法保存本机密钥。正在重试。"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_KEY_MAKING"
 msgid "Making the radio's key from receiver noise..."
-msgstr ""
+msgstr "正在用接收噪声制作本机密钥..."
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_KEY_WAITING"
-msgid "This radio's key is new here. Ask the mailbox's operator to release it, then press OK. Its number:"
-msgstr ""
+msgid "This radio's key is new to the mailbox. Ask its operator to release it, then press OK."
+msgstr "主机还不认识本机密钥。请联系主机台长放行, 然后按 OK。"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_REFUSED"
-msgid "The mailbox refused the key:"
-msgstr ""
+msgid "The mailbox refused this radio's key."
+msgstr "主机拒绝了本机密钥。"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_ASK_AGAIN"
 msgid "OK ask again  Back"
-msgstr ""
+msgstr "OK 重试  返回"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_STEP_KEY"
 msgid "Key accepted"
-msgstr ""
+msgstr "密钥已接受"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_STEP_OUTBOX"
 msgid "Outbox sent"
-msgstr ""
+msgstr "发件已发送"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_STEP_MAIL"
 msgid "Mail fetched"
-msgstr ""
+msgstr "信件已收取"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_STOPPED"
 msgid "Stopped. "
-msgstr ""
+msgstr "已停止。 "
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_UNREAD"
 msgid "Unread mail: "
-msgstr ""
+msgstr "未读信件: "
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_NOTHING_NEW"
 msgid "Done, nothing unread"
-msgstr ""
+msgstr "完成, 无未读"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_LONG_TEXTS"
 msgid "Long texts come when you open them."
-msgstr ""
+msgstr "长信在打开时收取。"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_TO_MAIL"
 msgid "OK mail  Back"
-msgstr ""
+msgstr "OK 信件  返回"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_STOP"
 msgid "OK stop  Back"
-msgstr ""
+msgstr "OK 停止  返回"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_TYPE"
 msgid "Type it yourself"
-msgstr ""
+msgstr "自行输入"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TITLE_PHRASE"
 msgid "Phrase"
-msgstr ""
+msgstr "常用语"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_PHRASE_DE"
 msgid "# English  Back"
-msgstr ""
+msgstr "# English  返回"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_PHRASE_EN"
 msgid "# Deutsch  Back"
-msgstr ""
+msgstr "# Deutsch  返回"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_SEND"
 msgid "Send"
-msgstr ""
+msgstr "发送"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_ADD_PHRASE"
 msgid "Add a phrase"
-msgstr ""
+msgstr "加常用语"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_ADD_LINE"
 msgid "Type a line"
-msgstr ""
+msgstr "输入一行"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_UNDO_LINE"
 msgid "Delete the last line"
-msgstr ""
+msgstr "删除最后一行"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_SUBJECT"
 msgid "Subject"
-msgstr ""
+msgstr "主题"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_DISCARD"
 msgid "Discard"
-msgstr ""
+msgstr "放弃"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_NO_TEXT"
 msgid "There is no text yet"
-msgstr ""
+msgstr "还无正文"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_OUTBOX_FULL"
 msgid "The outbox is full"
-msgstr ""
+msgstr "待发信件已满"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_SENDING"
 msgid "Sending"
-msgstr ""
+msgstr "正在发送"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_KEPT"
 msgid "In the outbox until you connect"
-msgstr ""
+msgstr "连接后发送"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_DISCARDED"
 msgid "Discarded"
-msgstr ""
+msgstr "已放弃"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TITLE_CHECK"
 msgid "Check mail"
-msgstr ""
+msgstr "检查信件"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_LABEL_TO"
 msgid "To"
-msgstr ""
+msgstr "收信"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TITLE_WRITE_TO"
 msgid "Write to"
-msgstr ""
+msgstr "写信给"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TAB_INBOX"
 msgid "Inbox"
-msgstr ""
+msgstr "收件"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TAB_SENT"
 msgid "Sent"
-msgstr ""
+msgstr "已发"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TAB_OUTBOX"
 msgid "Outbox"
-msgstr ""
+msgstr "待发"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_VALUE_REFUSED"
 msgid "Refused: "
-msgstr ""
+msgstr "拒绝: "
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_VALUE_SENDING"
 msgid "sends"
-msgstr ""
+msgstr "发送中"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_VALUE_WAITING"
 msgid "waits"
-msgstr ""
+msgstr "等待"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_EMPTY_OUTBOX"
 msgid "Nothing to send"
-msgstr ""
+msgstr "无待发信件"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_EMPTY_MAIL"
 msgid "No mail here yet"
-msgstr ""
+msgstr "还无信件"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_OUTBOX"
 msgid "OK change  * new  Back"
-msgstr ""
+msgstr "OK 修改  * 新建  返回"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_MAIL"
 msgid "OK read  * menu  Back"
-msgstr ""
+msgstr "OK 读取  * 菜单  返回"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_TABS"
 msgid "OK read  # box  Back"
-msgstr ""
+msgstr "OK 读取  # 换页  返回"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_LAST_MAIL"
 msgid "That was the last one"
-msgstr ""
+msgstr "已是最后一封"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_FETCHING"
 msgid "Fetching the text: "
-msgstr ""
+msgstr "正在收取正文: "
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_TEXT_AT_BOX"
 msgid "The text is still at the mailbox: "
-msgstr ""
+msgstr "正文还在主机: "
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_READ"
 msgid "OK reply  * menu  Back"
-msgstr ""
+msgstr "OK 回复  * 菜单  返回"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_REPLY"
 msgid "Reply"
-msgstr ""
+msgstr "回复"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_DELETE"
 msgid "Delete"
-msgstr ""
+msgstr "删除"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_PREVIOUS"
 msgid "Previous"
-msgstr ""
+msgstr "上一封"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_FONT"
 msgid "Letters"
-msgstr ""
+msgstr "字号"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_NEXT"
 msgid "Next"
-msgstr ""
+msgstr "下一封"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_UNREAD"
 msgid "Unread"
-msgstr ""
+msgstr "未读"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_KEEP"
 msgid "Mark"
-msgstr ""
+msgstr "标记"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_CALL"
 msgid "Call"
-msgstr ""
+msgstr "呼叫"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_DELETED"
 msgid "Deleted"
-msgstr ""
+msgstr "已删除"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_VALUE_ON_RADIO"
 msgid " on the radio"
-msgstr ""
+msgstr " 在本机"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_EMPTY_ASKING"
 msgid "Asking the mailbox..."
-msgstr ""
+msgstr "正在询问主机..."
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_EMPTY_BULLETINS"
 msgid "No bulletins"
-msgstr ""
+msgstr "无公告"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_VALUE_IN_BOARD"
 msgid "In "
-msgstr ""
+msgstr "在 "
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_VALUE_HEARD"
 msgid "Heard "
-msgstr ""
+msgstr "收到 "
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_STATIONS"
 msgid "OK write a mail  Back"
-msgstr ""
+msgstr "OK 写信  返回"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_VALUE_HERE"
 msgid " here"
-msgstr ""
+msgstr " 人"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TITLE_BOARDS"
 msgid "Chat boards"
-msgstr ""
+msgstr "聊天室"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_EMPTY_BOARDS"
 msgid "No chat boards"
-msgstr ""
+msgstr "无聊天室"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_BOARDS"
 msgid "OK enter  Back"
-msgstr ""
+msgstr "OK 进入  返回"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_JOINING"
 msgid "Entering the board..."
-msgstr ""
+msgstr "正在进入聊天室..."
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_NO_BOARD"
 msgid "Not in a board"
-msgstr ""
+msgstr "不在聊天室"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_ANSWER"
 msgid "OK: your answer"
-msgstr ""
+msgstr "OK: 输入回复"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_WRITE"
 msgid "OK: write a line"
-msgstr ""
+msgstr "OK: 输入一行"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_EMPTY_CHAT"
 msgid "Nothing said yet"
-msgstr ""
+msgstr "还无发言"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_CHAT"
 msgid "OK write  * menu  Back"
-msgstr ""
+msgstr "OK 输入  * 菜单  返回"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_REACT"
 msgid "React"
-msgstr ""
+msgstr "表情"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_ANSWER"
 msgid "Answer"
-msgstr ""
+msgstr "回复"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_WHO"
 msgid "Who"
-msgstr ""
+msgstr "在线"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_HISTORY"
 msgid "History"
-msgstr ""
+msgstr "记录"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_LEAVE"
 msgid "Leave"
-msgstr ""
+msgstr "离开"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_HISTORY"
 msgid "Asking for earlier lines"
-msgstr ""
+msgstr "正在读取更多发言"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TITLE_TO_LINE"
 msgid "To which line?"
-msgstr ""
+msgstr "回复的行?"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_REACT_GOOD"
 msgid "Thumb up"
-msgstr ""
+msgstr "好"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_REACT_SMILE"
 msgid "Smile"
-msgstr ""
+msgstr "高兴"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_REACT_HEART"
 msgid "Heart"
-msgstr ""
+msgstr "支持"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_REACT_LAUGH"
 msgid "Laugh"
-msgstr ""
+msgstr "哈哈"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_REACT_WOW"
 msgid "Wow"
-msgstr ""
+msgstr "意外"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_REACT_SAD"
 msgid "Sad"
-msgstr ""
+msgstr "不乐"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_REACT_BAD"
 msgid "Thumb down"
-msgstr ""
+msgstr "不好"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_KEY_NEW"
 msgid "The mailbox doesn't know this radio's key yet"
-msgstr ""
+msgstr "主机还不认识本机密钥"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_NEW_MAIL"
 msgid "New mail"
-msgstr ""
+msgstr "新信件"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_MENTIONED"
 msgid "Somebody in the chat means you"
-msgstr ""
+msgstr "聊天中有人提到你"

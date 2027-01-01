@@ -639,6 +639,12 @@ aprsRadioTestFirst: $(APRSRT) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/a
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_PACKET_TNC=1 -Iout/gen -DCONFIG_PACKET_TERM=1 -DCONFIG_PACKET_FIRST=1 -DCONFIG_VFO=1 -o $@ $(APRSRT) \
 		$(CORE)/packet/packet.c $(CORE)/packet/ax25_link.c $(CORE)/ui/fmt.c $(CORE)/ui/i18n.c -lm
 
+# ... and with the mailbox client on its connections
+TESTS   += aprsRadioTestMailbox
+aprsRadioTestMailbox: $(APRSRT) $(TBCLIB) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/aprs/*.h) $(wildcard $(CORE)/packet/*) $(LANG_H)
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_PACKET_TNC=1 -Iout/gen -DCONFIG_PACKET_TERM=1 -DCONFIG_PACKET_TBC=1 -o $@ $(APRSRT) \
+		$(CORE)/packet/packet.c $(CORE)/packet/ax25_link.c $(TBCLIB) $(CORE)/ui/fmt.c $(CORE)/ui/i18n.c -lm
+
 # Air band AM receive through the radio core (docs/spec/airband-and-broadcast.md 3), a fake board with CAP_AM_RX
 TESTS   += radioListenBandsTest
 AMTEST  := radioListenBandsTest.c $(filter-out radioFeaturesTest.c,$(RFTEST))
@@ -750,13 +756,14 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ boardBandTest.c
 
 run: run-core
-run-core: radioCoreTest radioTaskTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest aprsRadioTestPacket ax25LinkTest aprsRadioTestTerm aprsRadioTestFirst tbcTest radioCoreTestAir radioCoreTestAirModemVoice \
+run-core: radioCoreTest radioTaskTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest aprsRadioTestPacket ax25LinkTest aprsRadioTestTerm aprsRadioTestFirst aprsRadioTestMailbox tbcTest radioCoreTestAir radioCoreTestAirModemVoice \
           adcPcmTest sampleTapTest lineTapTest lineTonesTest rx2LinkTest rx2DmrTest dlMemTest keyassignTest volumePotTest volumePotTestTuned powerSwitchTest powerOffTest powerOffTestButton startUpTest boardBandTest batteryTest afskTonegenTest imageStampTest imageStampTestKept bt01Test btDevTest radioCoreTestYsfAprs
 	./aprsRadioTest
 	./aprsRadioTestPacket
 	./ax25LinkTest
 	./aprsRadioTestTerm
 	./aprsRadioTestFirst
+	./aprsRadioTestMailbox
 	./tbcTest
 	./afskTonegenTest
 	./radioCoreTest

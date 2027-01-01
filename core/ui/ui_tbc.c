@@ -571,19 +571,14 @@ static size_t wrap(const char *s, size_t cols, size_t *skip)
 static int wrapped(const font_t *f, const char *s, int x, int y, int w, int end, color_t c)
 {
 	char t[64];
-	size_t cols = (size_t)(w / f->w), skip;
 	int rows = 0;
-	cols = cols < sizeof t - 1u ? cols : sizeof t - 1u;
 	while (*s != '\0') {
-		size_t n = wrap(s, cols, &skip);
+		s = ui_wrap_line(f, s, w, t, sizeof t);
 		if (end >= 0 && y + f->h <= end) {
-			memcpy(t, s, n);
-			t[n] = '\0';
 			gfx_text(f, x, y, t, c);
 		}
 		y += f->h;
 		rows++;
-		s += n + skip;
 	}
 	return rows;
 }

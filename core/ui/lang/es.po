@@ -6670,504 +6670,504 @@ msgstr "La oferta ya no existe"
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_TERMINAL_ONLY"
 msgid "No TinyBox: use the terminal"
-msgstr ""
+msgstr "No es TinyBox: use el terminal"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_NOT_LOGGED_IN"
 msgid "Not logged in yet"
-msgstr ""
+msgstr "Aún sin sesión"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_SEND"
 msgid "send"
-msgstr ""
+msgstr "enviar"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TITLE_MAIL"
 msgid "Mail"
-msgstr ""
+msgstr "Correo"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_CHAT"
 msgid "Chat"
-msgstr ""
+msgstr "Chat"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_BULLETINS"
 msgid "Bulletins"
-msgstr ""
+msgstr "Boletines"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_STATIONS"
 msgid "Stations"
-msgstr ""
+msgstr "Estaciones"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_WRITE"
 msgid "Write"
-msgstr ""
+msgstr "Escribir"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_SYNC"
 msgid "Sync"
-msgstr ""
+msgstr "Sincro"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_HANG_UP"
 msgid "Hang up"
-msgstr ""
+msgstr "Colgar"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_MORE"
 msgid "More"
-msgstr ""
+msgstr "Más"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_HOME"
 msgid "0 more  Back"
-msgstr ""
+msgstr "0 más  Atrás"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_KEY_UNSAVED"
 msgid "The radio's key can't be saved now. Trying again."
-msgstr ""
+msgstr "La clave de la radio no se puede guardar ahora. Se intenta de nuevo."
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_KEY_MAKING"
 msgid "Making the radio's key from receiver noise..."
-msgstr ""
+msgstr "Creando la clave de la radio con ruido del receptor..."
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_KEY_WAITING"
-msgid "This radio's key is new here. Ask the mailbox's operator to release it, then press OK. Its number:"
-msgstr ""
+msgid "This radio's key is new to the mailbox. Ask its operator to release it, then press OK."
+msgstr "La clave de esta radio es nueva para el buzón. Pida a su operador que la autorice y pulse OK."
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_REFUSED"
-msgid "The mailbox refused the key:"
-msgstr ""
+msgid "The mailbox refused this radio's key."
+msgstr "El buzón rechazó la clave de esta radio."
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_ASK_AGAIN"
 msgid "OK ask again  Back"
-msgstr ""
+msgstr "OK repetir  Atrás"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_STEP_KEY"
 msgid "Key accepted"
-msgstr ""
+msgstr "Clave aceptada"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_STEP_OUTBOX"
 msgid "Outbox sent"
-msgstr ""
+msgstr "Salida enviada"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_STEP_MAIL"
 msgid "Mail fetched"
-msgstr ""
+msgstr "Correo recibido"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_STOPPED"
 msgid "Stopped. "
-msgstr ""
+msgstr "Parado. "
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_UNREAD"
 msgid "Unread mail: "
-msgstr ""
+msgstr "Correo sin leer: "
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_NOTHING_NEW"
 msgid "Done, nothing unread"
-msgstr ""
+msgstr "Listo, nada sin leer"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_LONG_TEXTS"
 msgid "Long texts come when you open them."
-msgstr ""
+msgstr "Los textos largos llegan al abrirlos."
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_TO_MAIL"
 msgid "OK mail  Back"
-msgstr ""
+msgstr "OK correo  Atrás"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_STOP"
 msgid "OK stop  Back"
-msgstr ""
+msgstr "OK parar  Atrás"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_TYPE"
 msgid "Type it yourself"
-msgstr ""
+msgstr "Escribirlo"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TITLE_PHRASE"
 msgid "Phrase"
-msgstr ""
+msgstr "Frase"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_PHRASE_DE"
 msgid "# English  Back"
-msgstr ""
+msgstr "# English  Atrás"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_PHRASE_EN"
 msgid "# Deutsch  Back"
-msgstr ""
+msgstr "# Deutsch  Atrás"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_SEND"
 msgid "Send"
-msgstr ""
+msgstr "Enviar"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_ADD_PHRASE"
 msgid "Add a phrase"
-msgstr ""
+msgstr "Añadir una frase"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_ADD_LINE"
 msgid "Type a line"
-msgstr ""
+msgstr "Escribir una línea"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_UNDO_LINE"
 msgid "Delete the last line"
-msgstr ""
+msgstr "Borrar la última línea"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_SUBJECT"
 msgid "Subject"
-msgstr ""
+msgstr "Asunto"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_DISCARD"
 msgid "Discard"
-msgstr ""
+msgstr "Descartar"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_NO_TEXT"
 msgid "There is no text yet"
-msgstr ""
+msgstr "Aún no hay texto"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_OUTBOX_FULL"
 msgid "The outbox is full"
-msgstr ""
+msgstr "La salida está llena"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_SENDING"
 msgid "Sending"
-msgstr ""
+msgstr "Enviando"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_KEPT"
 msgid "In the outbox until you connect"
-msgstr ""
+msgstr "Queda en la salida hasta conectar"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_DISCARDED"
 msgid "Discarded"
-msgstr ""
+msgstr "Descartado"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TITLE_CHECK"
 msgid "Check mail"
-msgstr ""
+msgstr "Revisar"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_LABEL_TO"
 msgid "To"
-msgstr ""
+msgstr "A"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TITLE_WRITE_TO"
 msgid "Write to"
-msgstr ""
+msgstr "Escribir a"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TAB_INBOX"
 msgid "Inbox"
-msgstr ""
+msgstr "Entrada"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TAB_SENT"
 msgid "Sent"
-msgstr ""
+msgstr "Enviados"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TAB_OUTBOX"
 msgid "Outbox"
-msgstr ""
+msgstr "Salida"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_VALUE_REFUSED"
 msgid "Refused: "
-msgstr ""
+msgstr "Rechazado: "
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_VALUE_SENDING"
 msgid "sends"
-msgstr ""
+msgstr "se envía"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_VALUE_WAITING"
 msgid "waits"
-msgstr ""
+msgstr "espera"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_EMPTY_OUTBOX"
 msgid "Nothing to send"
-msgstr ""
+msgstr "Nada que enviar"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_EMPTY_MAIL"
 msgid "No mail here yet"
-msgstr ""
+msgstr "Aún no hay correo"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_OUTBOX"
 msgid "OK change  * new  Back"
-msgstr ""
+msgstr "OK cambiar  * nuevo  Atrás"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_MAIL"
 msgid "OK read  * menu  Back"
-msgstr ""
+msgstr "OK leer  * menú  Atrás"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_TABS"
 msgid "OK read  # box  Back"
-msgstr ""
+msgstr "OK leer  # buzón  Atrás"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_LAST_MAIL"
 msgid "That was the last one"
-msgstr ""
+msgstr "Era el último"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_FETCHING"
 msgid "Fetching the text: "
-msgstr ""
+msgstr "Recibiendo el texto: "
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_TEXT_AT_BOX"
 msgid "The text is still at the mailbox: "
-msgstr ""
+msgstr "El texto sigue en el buzón: "
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_READ"
 msgid "OK reply  * menu  Back"
-msgstr ""
+msgstr "OK responder  * menú  Atrás"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_REPLY"
 msgid "Reply"
-msgstr ""
+msgstr "Responder"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_DELETE"
 msgid "Delete"
-msgstr ""
+msgstr "Borrar"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_PREVIOUS"
 msgid "Previous"
-msgstr ""
+msgstr "Anterior"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_FONT"
 msgid "Letters"
-msgstr ""
+msgstr "Letra"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_NEXT"
 msgid "Next"
-msgstr ""
+msgstr "Siguiente"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_UNREAD"
 msgid "Unread"
-msgstr ""
+msgstr "No leído"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_KEEP"
 msgid "Mark"
-msgstr ""
+msgstr "Marcar"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_CALL"
 msgid "Call"
-msgstr ""
+msgstr "Llamar"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_DELETED"
 msgid "Deleted"
-msgstr ""
+msgstr "Borrado"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_VALUE_ON_RADIO"
 msgid " on the radio"
-msgstr ""
+msgstr " en la radio"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_EMPTY_ASKING"
 msgid "Asking the mailbox..."
-msgstr ""
+msgstr "Preguntando al buzón..."
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_EMPTY_BULLETINS"
 msgid "No bulletins"
-msgstr ""
+msgstr "Sin boletines"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_VALUE_IN_BOARD"
 msgid "In "
-msgstr ""
+msgstr "En "
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_VALUE_HEARD"
 msgid "Heard "
-msgstr ""
+msgstr "Oída "
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_STATIONS"
 msgid "OK write a mail  Back"
-msgstr ""
+msgstr "OK escribir  Atrás"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_VALUE_HERE"
 msgid " here"
-msgstr ""
+msgstr " aquí"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TITLE_BOARDS"
 msgid "Chat boards"
-msgstr ""
+msgstr "Salas de chat"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_EMPTY_BOARDS"
 msgid "No chat boards"
-msgstr ""
+msgstr "Sin salas de chat"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_BOARDS"
 msgid "OK enter  Back"
-msgstr ""
+msgstr "OK entrar  Atrás"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_JOINING"
 msgid "Entering the board..."
-msgstr ""
+msgstr "Entrando en la sala..."
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_NO_BOARD"
 msgid "Not in a board"
-msgstr ""
+msgstr "En ninguna sala"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_ANSWER"
 msgid "OK: your answer"
-msgstr ""
+msgstr "OK: su respuesta"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_BODY_WRITE"
 msgid "OK: write a line"
-msgstr ""
+msgstr "OK: escribir línea"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_EMPTY_CHAT"
 msgid "Nothing said yet"
-msgstr ""
+msgstr "Nadie ha dicho nada"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_CHAT"
 msgid "OK write  * menu  Back"
-msgstr ""
+msgstr "OK escribir  * menú  Atrás"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_REACT"
 msgid "React"
-msgstr ""
+msgstr "Reacción"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_ANSWER"
 msgid "Answer"
-msgstr ""
+msgstr "Responder"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_WHO"
 msgid "Who"
-msgstr ""
+msgstr "Quién"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_HISTORY"
 msgid "History"
-msgstr ""
+msgstr "Historial"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_LEAVE"
 msgid "Leave"
-msgstr ""
+msgstr "Salir"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_HISTORY"
 msgid "Asking for earlier lines"
-msgstr ""
+msgstr "Pidiendo líneas anteriores"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TITLE_TO_LINE"
 msgid "To which line?"
-msgstr ""
+msgstr "¿A qué línea?"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_REACT_GOOD"
 msgid "Thumb up"
-msgstr ""
+msgstr "Pulgar arriba"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_REACT_SMILE"
 msgid "Smile"
-msgstr ""
+msgstr "Sonrisa"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_REACT_HEART"
 msgid "Heart"
-msgstr ""
+msgstr "Corazón"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_REACT_LAUGH"
 msgid "Laugh"
-msgstr ""
+msgstr "Risa"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_REACT_WOW"
 msgid "Wow"
-msgstr ""
+msgstr "Asombro"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_REACT_SAD"
 msgid "Sad"
-msgstr ""
+msgstr "Triste"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_REACT_BAD"
 msgid "Thumb down"
-msgstr ""
+msgstr "Pulgar abajo"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_KEY_NEW"
 msgid "The mailbox doesn't know this radio's key yet"
-msgstr ""
+msgstr "El buzón aún no conoce la clave de esta radio"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_NEW_MAIL"
 msgid "New mail"
-msgstr ""
+msgstr "Correo nuevo"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_TOAST_MENTIONED"
 msgid "Somebody in the chat means you"
-msgstr ""
+msgstr "Alguien le menciona en el chat"

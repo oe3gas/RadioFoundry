@@ -234,6 +234,8 @@ extern uint32_t ui_hint_draws;
 int ui_draw_top(const radio_view_t *v, const ui_state_t *s, const char *prefix, const char *name);
 void ui_draw_title(const font_t *f, int x, int y, int max_w, const char *prefix, const char *name, color_t c);
 void ui_draw_hint(const char *text, bool toast);
+// One line of word-wrapped text into line, at most max_w pixels wide; returns where the next line starts
+const char *ui_wrap_line(const font_t *f, const char *t, int max_w, char *line, size_t cap);
 // The bottom row: the toast if there is one, else the hint (unless hints are off)
 void ui_draw_bottom(const ui_state_t *s, const char *hint);
 // The banner, if one is up, over the lower part of the screen

@@ -5703,11 +5703,11 @@ static const char *const about_third[][2] = RFOUNDRY_ABOUT_THIRD_PARTY;
 static uint16_t about_first;	// first line shown
 static uint16_t about_max;	// the largest first line (from the last draw)
 
-// The text's bytes: the two lists make generated, this build's font lines, and 296 for the rest (the version lines,
+// The text's bytes: the two lists make generated, this build's font lines, and 320 for the rest (the version lines,
 // the labels, and 35 for a translation's longer ones). A fixed size cut the last lines off where the lists are long.
 // The support info: the source and image lines and six hardware lines of a label and up to 30 characters
 // (a board with more loses the last license lines, not the support info)
-#define ABOUT_TEXT_MAX (296u + RFOUNDRY_ABOUT_LIST_BYTES + (CONFIG_FONT_AA ? 32u : 0u) + (CONFIG_LANG_ZH ? 48u : 0u) + \
+#define ABOUT_TEXT_MAX (320u + RFOUNDRY_ABOUT_LIST_BYTES + (CONFIG_FONT_AA ? 32u : 0u) + (CONFIG_LANG_ZH ? 48u : 0u) + \
 	(CONFIG_SUPPORT_INFO ? 352u : 0u))
 
 #if CONFIG_SUPPORT_INFO
@@ -5757,7 +5757,7 @@ static void about_support(sbuf_t *b)
 }
 #endif
 
-// About's text is the longest a page builds (296 B and up); a list's body fits in the same buffer
+// About's text is the longest a page builds (320 B and up); a list's body fits in the same buffer
 char *ui_page_text(sbuf_t *b)
 {
 	static char t[ABOUT_TEXT_MAX];
@@ -5773,7 +5773,8 @@ static const char *about_text(void)
 	// wider than the display and the release wrapped without its label. A release: its name, then the commit it was
 	// built from; any other build: the commit alone
 	sb_str(&b, TR(ABOUT_BODY_FIRMWARE, "Firmware: "));
-	sb_str(&b, "RadioFoundry\n");
+	// This fork's own name, as FORKING.md asks, so bug reports reach the fork, and what it is based on
+	sb_str(&b, "OE3GAS fork\nBased on: RadioFoundry\n");
 	if (RFOUNDRY_RELEASE[0] != '\0') {
 		sb_str(&b, TR(ABOUT_BODY_RELEASE, "Release: "));
 		sb_str(&b, RFOUNDRY_RELEASE);

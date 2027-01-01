@@ -375,6 +375,10 @@
 #ifndef CONFIG_APRS_RX
 #define CONFIG_APRS_RX			CONFIG_APRS_AFSK
 #endif
+// The KISS TNC made transparent for a computer's AX.25 stack (docs/spec/aprs.md 9.2)
+#ifndef CONFIG_PACKET_TNC
+#define CONFIG_PACKET_TNC		0
+#endif
 #ifndef CONFIG_APRS_IGATE
 #define CONFIG_APRS_IGATE		(CONFIG_APRS_RX && CONFIG_HOSTLINK)
 #endif
@@ -682,6 +686,9 @@
 #endif
 #if (CONFIG_APRS_RX && !CONFIG_APRS_AFSK) || (CONFIG_APRS_IGATE && !(CONFIG_APRS_RX && CONFIG_HOSTLINK))
 #error "an APRS sub-feature is on without its parent (APRS_RX needs APRS_AFSK; APRS_IGATE needs APRS_RX and HOSTLINK)"
+#endif
+#if CONFIG_PACKET_TNC && !CONFIG_APRS_RX
+#error "CONFIG_PACKET_TNC needs CONFIG_APRS_RX"
 #endif
 #if !CONFIG_FM && !CONFIG_DMR
 #error "at least one of CONFIG_FM and CONFIG_DMR"

@@ -113,6 +113,7 @@ is `tools/bringup.py list --radio <id>`.
 | `aprs_dmr` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | not recorded | pass, needs re-run | pass, needs re-run | partial, needs re-run | not recorded |
 | `aprs_rx` | pass (seed) | not recorded | not recorded | not recorded | not written | partial, needs re-run | pass, needs re-run | pass, needs re-run | off | partial, needs re-run | not recorded |
 | `aprs_mute` | not recorded | not recorded | not recorded | not recorded | not written | partial | not recorded | pass | off | not recorded | not recorded |
+| `packet_tnc` | not recorded | off | off | off | off | off | off | off | off | off | off |
 | `aprs_igate` | not recorded | off | not recorded | not recorded | not written | off | pass, needs re-run | not recorded | off | partial, needs re-run | not recorded |
 | `gps_sky` | not recorded | not recorded | ✕ | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | ✕ | ✕ |
 | `usb` | ✕ | pass (seed) | ✕ | ✕ | not recorded | not recorded | not recorded | ✕ | not recorded | ✕ | ✕ |
@@ -309,6 +310,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `APRS` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `APRS_AFSK` | ● | ● | ● | ● | … | ● | ● | ● | ● | ● | ● |
 | `APRS_RX` | ● | ● | ● | ● | … | ● | ● | ● | ○ | ● | ● |
+| `PACKET_TNC` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `APRS_IGATE` | ● | ○ | ● | ● | … | ○ | ● | ● | ○ | ● | ● |
 | `GPS_SKY` | ● | ● | ✕ | ● | ● | ● | ● | ● | ● | ✕ | ✕ |
 | `SATELLITE_TLE` | ● | ● | ● | ● | ● | ● | ● | ● | ○ | ✕ | ● |
@@ -393,6 +395,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | APRS on FM: AX.25 / AFSK packets, messages, KISS TNC | `APRS_AFSK` | 23,956 | 12,124 | Needs APRS and FM. Includes APRS receive, KISS over TCP and APRS-IS where built. Off, APRS sends positions over DMR only |
 | APRS receive: demodulator, station list, digipeater | `APRS_RX` | 10,012 | — | DM-1701: FM receive audio on the I2S stream, squelch gated ([aprs](spec/aprs.md) 5.3). MD-380: not written |
 | GPS screen: sky plot, signal bars, grid locator (Tools > Position) | `GPS_SKY` | 6,200 | 5,332 | Needs GPS. 176 B of RAM |
+| Packet TNC: the KISS TNC carries every AX.25 frame, for connections run by a computer | `PACKET_TNC` | — | — | Needs APRS receive. On by default on the DM-32UV only, where it takes 876 B of flash and 1,368 B of RAM. Not tried on air yet ([aprs](spec/aprs.md) 9.2) |
 | APRS iGate rules (with tools/aprs_gate.py) | `APRS_IGATE` | 1,420* | — | Needs APRS receive. DM-1701: off by default |
 
 ## Host link and USB

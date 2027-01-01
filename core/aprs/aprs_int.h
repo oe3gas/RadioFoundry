@@ -21,6 +21,17 @@
 #define QUEUE_POOL	(2u * QUEUE_HDR + AX25_FRAME_MAX + 144u)	// the longest frame, then one of ours: a message
 					// with a 3-hop path is 121 B
 #define TONES_BYTES	512		// one transmission: preamble, frames, tail (4096 symbols, 3.4 s)
+// The packet TNC holds a window of frames (four of 256 B, or more short ones) and sends two long ones in one go
+#if CONFIG_PACKET_TNC
+#define PACKET_LEN	8
+#define PACKET_POOL	(4u * (QUEUE_HDR + AX25_FRAME_MAX))
+#define PACKET_TONES	1024		// 8192 symbols, 6.8 s
+#define QUEUE_BYTES	PACKET_POOL
+#define TONES_MAX	PACKET_TONES
+#else
+#define QUEUE_BYTES	QUEUE_POOL
+#define TONES_MAX	TONES_BYTES
+#endif
 #if CONFIG_APRS_RX
 #define OUT_RING	512		// frames for the host: received frames, iGate lines
 #else
@@ -46,13 +57,13 @@ typedef struct {
 	bool me_ok;
 	uint8_t block;
 	bool cp_writing;	// aprs_to_codeplug runs: the record and its markers in settings may differ for a moment
-	uint8_t q[QUEUE_POOL];	// the queue's frames back to back (QUEUE_HDR each), oldest first
+	uint8_t q[QUEUE_BYTES];	// the queue's frames back to back (QUEUE_HDR each), oldest first
 	uint16_t q_used;
 	uint8_t qn;
 	uint8_t taken;		// frames in the transmission under way
 	uint32_t rf_next_ms;	// no transmission before
 	bool rf_wait;		// the last try was busy or failed: wait for rf_next_ms
-	uint8_t tones[TONES_BYTES];
+	uint8_t tones[TONES_MAX];
 	struct {
 		bool active;
 		char to[AX25_CALL_LEN + 4];
@@ -69,6 +80,13 @@ typedef struct {
 	uint16_t o_left;		// aprs_host_output: bytes of the frame under way still to encode
 	uint8_t o_esc;			// its escape's second byte, still to send (0: none)
 	bool o_mid;			// its closing FEND still to send
+#if CONFIG_PACKET_TNC
+	uint8_t k_txdelay, k_persist, k_slot;	// the host's KISS parameters (10 ms units, p, 10 ms units)
+	uint8_t pk_block;		// aprs_block_t for the host's frames on the selected channel
+	bool pk_away;			// dual watch is on the other channel: they wait
+	uint32_t pk_hz;			// the selected channel's transmit frequency, 0: no packets there
+	uint32_t pk_rx_hz;		// the receive path runs for the channel on this frequency
+#endif
 	uint8_t host_tokens;
 	uint32_t host_refill_ms;
 	uint32_t ident_ms;
@@ -128,7 +146,7 @@ void aprs_ax25_identity_from(const settings_t *st);
 // Every tick, outside the lock: the identity again when the codeplug changed, and now and then
 void aprs_ax25_poll(uint32_t now_ms);
 // Every tick, lock held, before the beacon triggers: the host's rate limit, old station positions, what blocks RF
-void aprs_ax25_tick(uint32_t now_ms);
+void aprs_ax25_tick(const aprs_radio_t *r, uint32_t now_ms);
 // A beacon is due (lock held): the packet is built, queued for RF when rf says so and RF isn't blocked, and sent to
 // APRS-IS when that is on. True when it went anywhere
 bool aprs_ax25_beacon(const position_fix_t *f, bool rf);
@@ -147,7 +165,7 @@ static inline void aprs_ax25_init(uint32_t now_ms) { (void)now_ms; }
 static inline void aprs_ax25_identity(void) {}
 static inline void aprs_ax25_identity_from(const settings_t *st) { (void)st; }
 static inline void aprs_ax25_poll(uint32_t now_ms) { (void)now_ms; }
-static inline void aprs_ax25_tick(uint32_t now_ms) { (void)now_ms; }
+static inline void aprs_ax25_tick(const aprs_radio_t *r, uint32_t now_ms) { (void)r; (void)now_ms; }
 static inline bool aprs_ax25_beacon(const position_fix_t *f, bool rf) { (void)f; (void)rf; return false; }
 static inline void aprs_ax25_service(void) {}
 static inline bool aprs_ax25_can_send(void) { return false; }

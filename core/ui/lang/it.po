@@ -928,6 +928,16 @@ msgid " (sending)"
 msgstr " (invio)"
 
 #: core/ui/ui_aprs.c
+msgctxt "APRS_WHY_PACKET_CHANNEL"
+msgid "Packet: pick an FM channel in a ham band."
+msgstr "Packet: scegli un canale FM in banda radioamatori."
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_BODY_PACKET_ON"
+msgid "Packet on "
+msgstr "Packet su "
+
+#: core/ui/ui_aprs.c
 msgctxt "APRS_BODY_NO_POSITION"
 msgid "No position"
 msgstr "Nessuna posizione"
@@ -1008,6 +1018,11 @@ msgid "Mute APRS audio"
 msgstr "Silenzia APRS"
 
 #: core/ui/ui_aprs.c
+msgctxt "APRS_LABEL_PACKET_TNC"
+msgid "Packet TNC"
+msgstr "TNC packet"
+
+#: core/ui/ui_aprs.c
 msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "NMEA su USB"
@@ -1076,6 +1091,11 @@ msgstr "Messaggio"
 msgctxt "APRS_BODY_STATION_GONE"
 msgid "No longer in list"
 msgstr "Non più in elenco"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_VALUE_PACKET_RADIO"
+msgid "Packet radio"
+msgstr "Packet radio"
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_LABEL_DISTANCE"

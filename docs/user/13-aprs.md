@@ -39,6 +39,7 @@ frequency, your position and its source, and when the next beacon goes out. If t
 | SmartBeaconing | More often when you move fast, at once after a turn, rarely when you stand still |
 | Send via | AFSK (on FM), DMR, or both |
 | KISS on USB | The radio works as a KISS TNC for APRS programs on the computer |
+| Packet TNC | In builds that have it: the radio passes every packet between the computer and the air, for packet radio connections. See [Packet radio](#packet-radio-with-a-computer) below |
 | Stations heard | Stations the radio heard (radios that can receive APRS), newest first. A station that sent its position shows how far away and which way it was from yours, when the radio has a position too; the age on that row is then the age of that position. Other rows show when the station was last heard. Objects and items a station sends don't count as its position, and a position more than a day old is dropped. Select one and choose Message to fill its callsign |
 | SSID | The number after your callsign (`N0ABC-9`): 0 to 15, 7 by default. **OK** steps up, holding **OK** steps down; 0 sends the callsign alone. See SSID below. Dimmed on radios that can't send APRS over the air |
 
@@ -198,3 +199,25 @@ In USB network mode the radio does both without the helper. APRS programs connec
 port 8001 directly ([Services on the radio](15-usb-network.md#services-on-the-radio)). The radio logs in to an
 APRS-IS server itself ([APRS-IS from the radio](15-usb-network.md#aprs-is-from-the-radio)). KISS on USB must be on
 for both.
+
+### Packet radio with a computer
+
+A build with the packet TNC can also carry packet radio connections (1200 baud) for a program with its own AX.25, such as
+a mailbox or a terminal. In Tools > APRS:
+
+1. Select a 25 kHz FM channel on the packet frequency, or set it in the VFO. The radio sends and receives packets there.
+   **Frequency** on this page is only for APRS.
+2. Turn on **Packet TNC**. KISS on USB goes on with it.
+3. Connect the program to the radio's serial port as a KISS TNC (115200 baud).
+
+The APRS page shows the packet frequency below the APRS one. On a channel that can't send packets (DMR, receive only,
+outside the amateur bands) it says so, and the radio refuses the program's packets. On a repeater channel it sends on the
+repeater's input, as PTT does. Packets still waiting when you change the channel are dropped.
+
+While the program's packets go out, the status shows **AX25 PR TX**. Your own position from **Send position now** still
+goes out on the APRS frequency and shows **TX APRS**. Stations heard lists packet radio stations too, with **PR** after
+the callsign.
+
+The radio then sends whatever the program sends, under any callsign, so you are responsible for what goes on the air. Your
+own callsign must still be set in the radio, and it transmits only in amateur bands. PTT goes first. Automatic beacons,
+the digipeater, the iGate and message acknowledgments rest until you turn Packet TNC off.

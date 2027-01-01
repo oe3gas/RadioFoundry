@@ -1341,6 +1341,11 @@ static const flow_t flows[] = {
 	  "screen=home shows=TX_APRS shows=SENDING hides=144.390 hides=0:00 hides=left_of", 0, false },
 	{ "A APRS RF returns to the channel", "aprstx", "aprsend",
 	  "screen=home hides=TX_APRS hides=SENDING", 0, false },
+	{ "A packet radio's pill", "", "packettx", "screen=home shows=AX25_PR_TX hides=TX_APRS shows=SENDING", 0, false },
+	{ "A packet radio returns to the channel", "packettx", "aprsend", "screen=home hides=AX25_PR_TX", 0, false },
+	{ "A a packet radio station heard", "aprs:packet", "ok 6 8 up up up ok",
+	  "screen=aprs-heard shows=Q4WABC-15_PR hides=QJ4XYZ_PR", 7, false },
+	{ "A its page says so", "aprs:packet", "ok 6 8 up up up ok ok", "screen=aprs-station shows=Packet_radio", 8, false },
 	{ "A send position now", "", "ok 6 8 1", "aprs_sent=1 toast=Sending_position", 4, false },
 	{ "A send without a callsign", "aprs:nocall", "ok 6 8 1", "aprs_sent=0 toast=Set_your_callsign", 4, false },
 	{ "A beacons on", "", "ok 6 8 2", "aprs_auto=1 toast=Beacons_on", 4, false },
@@ -2261,11 +2266,13 @@ static void about_checks(void)
 		sim_run("pttup", err, sizeof err);
 		// The support info (docs/spec/support-info.md): the source, the image hash (done after a few redraws: the
 		// sim's image is one step), the MCU and the board's chips
-		bool src = false, mcu = false, dmr = false, checking = false;
+		bool src = false, mcu = false, dmr = false, checking = false, fork = false, based = false;
 		sim_reset(&sim_geoms[g], SIM_MAP_K);
 		if (sim_run("ok 7 up ok ok wait:1000", err, sizeof err)) {
 			for (int i = 0; i < 40; i++) {
 				src = src || sim_run("expect:shows=Source:", err, sizeof err);
+				fork = fork || sim_run("expect:shows=OE3GAS_fork", err, sizeof err);
+				based = based || sim_run("expect:showsraw=RadioFoundry", err, sizeof err);
 				mcu = mcu || sim_run("expect:shows=STM32F4", err, sizeof err);
 				dmr = dmr || sim_run("expect:showsraw=HR_C6000", err, sizeof err);
 				checking = checking || sim_run("expect:shows=checking", err, sizeof err);
@@ -2275,6 +2282,10 @@ static void about_checks(void)
 		if (!src || !mcu || !dmr || checking) {
 			printf("FAIL about [%s]: support info: source %d, MCU %d, DMR chip %d, still checking %d\n", gn, src, mcu,
 				dmr, checking);
+			fails++;
+		}
+		if (!fork || !based) {
+			printf("FAIL about [%s]: the fork's name %d, what it is based on %d\n", gn, fork, based);
 			fails++;
 		}
 		// In every language built, the whole text fits its buffer: scrolling a line at a time passes where the
@@ -2907,6 +2918,17 @@ static int check_satellite_path_endpoint_colors(void)
 }
 #endif
 
+#if CONFIG_PACKET_TNC
+// The APRS page of a build with the packet TNC, which has a row more: these flows only (uiFlowTestPacket)
+static const flow_t packet_flows[] = {
+	{ "P packet off says nothing", "", "ok 6 8", "screen=aprs hides=Packet_on hides=Packet:", 3, false },
+	{ "P the packet channel", "aprs:packet", "ok 6 8", "screen=aprs shows=Packet_on_144.95", 3, false },
+	{ "P a channel that can't send packets", "aprs:packetdmr", "ok 6 8", "screen=aprs shows=Packet:_pick", 3, false },
+	{ "P a packet radio station heard", "aprs:packet", "ok 6 8 up up up up ok", "screen=aprs-heard shows=Q4WABC-15_PR",
+	  8, false },
+};
+#endif
+
 int main(void)
 {
 	if (check_name_is_id() != 0)
@@ -2924,6 +2946,14 @@ int main(void)
 		{ SIM_MAP_K, "K 240x320", "240x320" },
 		{ SIM_MAP_K, "K 320x240", "320x240" },
 	};
+#if CONFIG_PACKET_TNC
+	for (size_t r = 0; r < sizeof runs / sizeof runs[0]; r++) {
+		for (size_t i = 0; i < sizeof packet_flows / sizeof packet_flows[0]; i++)
+			run_flow(&packet_flows[i], sim_geom_find(runs[r].geom), runs[r].map, runs[r].name);
+	}
+	printf("# %d packet flows run, %s\n", flows_run, fails ? "FAILED" : "PASSED");
+	return fails != 0;
+#endif
 	for (size_t r = 0; r < sizeof runs / sizeof runs[0]; r++) {
 		const sim_geom_t *g = sim_geom_find(runs[r].geom);
 		for (size_t i = 0; i < sizeof flows / sizeof flows[0]; i++)

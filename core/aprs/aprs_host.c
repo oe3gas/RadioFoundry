@@ -83,8 +83,15 @@ void aprs_host_kiss_frame(const uint8_t *f, size_t n, uint32_t now_ms)
 			position_nmea((const char *)f + 2, n - 2u, false, now_ms);
 		}
 		break;
+	case KISS_CMD_TXDELAY:
+	case KISS_CMD_PERSIST:
+	case KISS_CMD_SLOTTIME:
+		if (n >= 2) {
+			aprs_host_param(type & 0x0Fu, f[1]);	// for the packet TNC; else the radio's own apply (aprs.md 9)
+		}
+		break;
 	default:
-		break;		// TXDELAY, persistence, slot time: the radio's own settings and CSMA apply (aprs.md 9)
+		break;
 	}
 }
 

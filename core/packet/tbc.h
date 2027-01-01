@@ -159,6 +159,7 @@ bool tbc_terminal_ours(void);	// ... is what the terminal has to use
 // Something to sign: its bytes stay where they are until tbc_signed
 const uint8_t *tbc_to_sign(size_t *len);
 void tbc_signed(const uint8_t sig[TBC_SIG_LEN]);
+bool tbc_signing(void);		// one waits to be made
 
 // --- Any task (takes the lock) ---
 void tbc_view(tbc_view_t *v);

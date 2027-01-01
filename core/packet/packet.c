@@ -8,6 +8,9 @@
 #include "aprs/aprs_int.h"
 #include "codeplug/codeplug_kv.h"
 #include "ui/fmt.h"
+#if CONFIG_PACKET_TBC
+#include "packet/tbc.h"
+#endif
 
 static struct {
 	ax25_link_t link;
@@ -60,6 +63,17 @@ static char latin(uint32_t c)
 	}
 }
 
+// A received character: the mailbox client takes what is its own (tbc.h), the terminal the rest
+static void take(char c)
+{
+#if CONFIG_PACKET_TBC
+	if (tbc_char(c, aprs_s.now)) {
+		return;
+	}
+#endif
+	put(c);
+}
+
 // Received bytes: UTF-8 or Latin-1, lines ended by CR, LF or both
 static void put_received(uint8_t b)
 {
@@ -68,12 +82,12 @@ static void put_received(uint8_t b)
 			pk.utf = (pk.utf << 6) | (b & 0x3Fu);
 			pk.utf_lead = 0;
 			if (--pk.utf_left == 0) {
-				put(latin(pk.utf));
+				take(latin(pk.utf));
 			}
 			return;
 		}
 		pk.utf_left = 0;
-		put(latin(pk.utf_lead));	// a Latin-1 letter on its own, 0: cut short
+		take(latin(pk.utf_lead));	// a Latin-1 letter on its own, 0: cut short
 	}
 	bool lf_of_cr = b == '\n' && pk.was_cr;
 	pk.was_cr = b == '\r';
@@ -81,15 +95,15 @@ static void put_received(uint8_t b)
 		return;
 	}
 	if (b == '\r' || b == '\n') {
-		put('\n');
+		take('\n');
 	} else if (b == '\t') {
-		put(' ');
+		take(' ');
 	} else if (b >= 0xC2u && b <= 0xF4u) {
 		pk.utf_left = b < 0xE0u ? 1u : b < 0xF0u ? 2u : 3u;
 		pk.utf_lead = b;
 		pk.utf = b & (b < 0xE0u ? 0x1Fu : b < 0xF0u ? 0x0Fu : 0x07u);
 	} else if (b >= 0x20u && b != 0x7Fu) {
-		put(b < 0x80u ? (char)b : latin(b));
+		take(b < 0x80u ? (char)b : latin(b));
 	}
 }
 
@@ -100,6 +114,36 @@ static void note(ax25_link_event_t ev)
 	put((char)('0' + ev));
 	put('\n');
 }
+
+#if CONFIG_PACKET_TBC
+// --- The mailbox client's side ---
+
+void tbc_lock(void)
+{
+	LOCK();
+}
+
+void tbc_unlock(void)
+{
+	UNLOCK();
+}
+
+static bool client_write(const uint8_t *p, size_t n)
+{
+	return ax25_link_write(&pk.link, p, n, aprs_s.now);
+}
+
+static void client_text(const char *line)
+{
+	end_line();
+	while (*line != '\0') {
+		put(*line++);
+	}
+	put('\n');
+}
+
+static const tbc_ops_t client_ops = { client_write, client_text };
+#endif
 
 // --- The link's side ---
 
@@ -142,7 +186,15 @@ static void link_event(ax25_link_event_t ev, void *ctx)
 		pk.utf_left = 0;
 		pk.was_cr = false;
 		remember();
+#if CONFIG_PACKET_TBC
+		char me[AX25_CALL_LEN + 4];
+		ax25_addr_format(&aprs_s.me, false, me);
+		tbc_up(me, aprs_s.now);
+#endif
 	} else if (ev != AX25_LINK_EV_RESET) {
+#if CONFIG_PACKET_TBC
+		tbc_down(aprs_s.now);
+#endif
 		pk.last = (uint8_t)ev;
 		pk.ended = true;
 	}
@@ -197,6 +249,9 @@ void packet_init(void)
 {
 	memset(&pk, 0, sizeof(pk));
 	ax25_link_init(&pk.link, &ops);
+#if CONFIG_PACKET_TBC
+	tbc_init(&client_ops);
+#endif
 }
 
 void packet_rx(const uint8_t *frame, size_t n, uint32_t now_ms)
@@ -225,6 +280,9 @@ void packet_tick(uint8_t waiting, uint32_t now_ms)
 		ax25_link_disconnect(&pk.link, now_ms);
 	}
 	ax25_link_tick(&pk.link, waiting > 0, now_ms);
+#if CONFIG_PACKET_TBC
+	tbc_tick(now_ms);
+#endif
 	if (pk.link.state != state || pk.link.nseg != left) {
 		pk.serial++;
 	}
@@ -313,13 +371,25 @@ void packet_disconnect(uint32_t now_ms)
 
 bool packet_send(const char *line, uint32_t now_ms)
 {
-	uint8_t buf[PACKET_LINE_MAX + 1];
-	size_t n = strnlen(line, PACKET_LINE_MAX);
-	memcpy(buf, line, n);
-	buf[n] = '\r';
+	uint8_t buf[2u * PACKET_LINE_MAX + 1u];
+	size_t n = strnlen(line, PACKET_LINE_MAX), k = 0;
+	for (size_t i = 0; i < n; i++) {	// UTF-8, what mailboxes of today take
+		uint8_t c = (uint8_t)line[i];
+		if (c < 0x80u) {
+			buf[k++] = c;
+		} else {
+			buf[k++] = (uint8_t)(0xC0u | (c >> 6));
+			buf[k++] = (uint8_t)(0x80u | (c & 0x3Fu));
+		}
+	}
+	buf[k++] = '\r';
 	LOCK();
 	aprs_s.now = now_ms;
-	bool ok = ax25_link_write(&pk.link, buf, n + 1u, now_ms);
+#if CONFIG_PACKET_TBC
+	bool ok = tbc_terminal_ours() ? tbc_terminal(line) : ax25_link_write(&pk.link, buf, k, now_ms);
+#else
+	bool ok = ax25_link_write(&pk.link, buf, k, now_ms);
+#endif
 	if (ok) {
 		end_line();
 		put(PACKET_MARK_OURS);

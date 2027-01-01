@@ -383,6 +383,10 @@
 #ifndef CONFIG_PACKET_TERM
 #define CONFIG_PACKET_TERM		0
 #endif
+// The mailbox client: mail, bulletins and chat of a TinyBox mailbox as pages (docs/spec/aprs.md 9.5)
+#ifndef CONFIG_PACKET_TBC
+#define CONFIG_PACKET_TBC		0
+#endif
 #ifndef CONFIG_PACKET_FIRST
 #define CONFIG_PACKET_FIRST		0
 #endif
@@ -699,6 +703,9 @@
 #endif
 #if CONFIG_PACKET_TERM && !CONFIG_PACKET_TNC
 #error "CONFIG_PACKET_TERM needs CONFIG_PACKET_TNC"
+#endif
+#if CONFIG_PACKET_TBC && !CONFIG_PACKET_TERM
+#error "CONFIG_PACKET_TBC needs CONFIG_PACKET_TERM"
 #endif
 #if CONFIG_PACKET_FIRST && !(CONFIG_PACKET_TERM && CONFIG_VFO)
 #error "CONFIG_PACKET_FIRST needs CONFIG_PACKET_TERM and CONFIG_VFO"

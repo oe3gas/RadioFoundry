@@ -12,6 +12,8 @@
 # The packet TNC and the terminal (docs/spec/aprs.md 9.2, 9.3)
 CONFIG_PACKET_TNC ?= $(CONFIG_APRS_RX)
 CONFIG_PACKET_TERM ?= $(CONFIG_PACKET_TNC)
+# Mail, bulletins and chat of a TinyBox mailbox as pages (9.5)
+CONFIG_PACKET_TBC ?= $(CONFIG_PACKET_TERM)
 # Packet radio and APRS in the main menu, the VFO only, the packet TNC always on (9.4)
 CONFIG_PACKET_FIRST ?= $(CONFIG_PACKET_TERM)
 # Received FM audio on a computer over the same network link

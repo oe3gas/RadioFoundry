@@ -6,6 +6,7 @@
 #include "ui_svc_packet.h"
 #include "aprs/aprs.h"
 #include "storage/storage.h"
+#include "packet/packet_key.h"
 #include "hal_time.h"
 
 void ui_svc_packet_view(packet_view_t *v)
@@ -56,10 +57,23 @@ static void store_job(void *ctx)
 	packet_peers_store();
 }
 
+#if CONFIG_PACKET_TBC
+static void key_job(void *ctx)
+{
+	(void)ctx;
+	packet_key_job();
+}
+#endif
+
 void ui_svc_packet_poll(void)
 {
 	if (packet_peers_changed()) {
 		(void)storage_job_post(store_job, NULL);	// busy with another job: the next tick tries again
 	}
+#if CONFIG_PACKET_TBC
+	if (packet_key_due(hal_millis())) {
+		(void)storage_job_post(key_job, NULL);
+	}
+#endif
 }
 #endif

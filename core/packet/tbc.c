@@ -361,6 +361,11 @@ const uint8_t *tbc_to_sign(size_t *len)
 	return p;
 }
 
+bool tbc_signing(void)
+{
+	return tb.sig_kind != SIG_NONE && !tb.sig_done && !tb.sig_busy;	// no lock: tbc_to_sign looks again
+}
+
 void tbc_signed(const uint8_t sig[TBC_SIG_LEN])
 {
 	tbc_lock();
@@ -1565,8 +1570,9 @@ void tbc_tick(uint32_t now_ms)
 		if (tb.login_due && sign_idle()) {
 			sign_login();
 			tb.login_due = false;
+			tb.heard_ms = now_ms;
 			changed();
-		} else if (now_ms - tb.heard_ms >= ANSWER_MS) {
+		} else if (!tb.login_due && now_ms - tb.heard_ms >= ANSWER_MS) {
 			tb.state = TBC_OTHER;
 			changed();
 		}

@@ -83,7 +83,7 @@ static void phrases_job(void *ctx)
 {
 	(void)ctx;
 	phrases_dirty = false;		// a write that fails keeps it until the radio is off
-	(void)codeplug_kv_set_u32(CODEPLUG_KEY_PACKET_PHRASES, phrases);
+	(void)codeplug_kv_set(CODEPLUG_KEY_PACKET_PHRASES, &phrases, 1);
 }
 
 static void key_job(void *ctx)

@@ -3340,6 +3340,10 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	ui_app_init(&view);
 	presses = 0;
 	advance(200);
+#if CONFIG_PACKET_FIRST
+	vfo_mode = RADIO_MODE_FM;	// the radio core is always in the VFO there
+	sim_vfo(true);
+#endif
 }
 
 static const struct { const char *name; uint8_t action; } keys[] = {

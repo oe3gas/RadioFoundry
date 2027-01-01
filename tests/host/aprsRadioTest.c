@@ -3204,8 +3204,133 @@ static void test_packet_terminal(void)
 }
 #endif
 
+#if CONFIG_PACKET_FIRST
+// A packet radio first (aprs.md 9.4): always in the VFO, always the packet TNC, and voice goes first
+static void test_packet_first(void)
+{
+	enum { PR_HZ = 144950000 };
+	hal_afsk_t rx = { .tx_start = a_tx_start, .tx_busy = a_tx_busy, .tx_stop = a_tx_stop, .rx_start = pk_start,
+			  .rx_stop = pk_stop, .rx_frame = pk_frame };
+	hal_afsk_t was = fake_afsk;
+	packet_view_t v;
+	aprs_cfg_t c;
+	reset();
+	fake_afsk = rx;
+	// A programmed radio left on a channel starts in the VFO, 25 kHz wide where it was never set, and stays there
+	settings_t *st = settings_begin();
+	st->vfo = 0;
+	settings_end(now);
+	radio_sm_init(&sm, now);
+	CHECK(sm.view.vfo && sm.view.ch.mode == RADIO_MODE_FM && sm.view.ch.bw == RADIO_BW_25K &&
+	      sm.view.channel_number == 0);
+	req(RREQ_VFO, 0);
+	CHECK(sm.view.vfo);
+	req(RREQ_ZONE, 0);
+	CHECK(sm.view.vfo);
+	req(RREQ_ZONE_POS, 0);
+	CHECK(sm.view.vfo);
+	req(RREQ_VFO_SET, PR_HZ);
+	CHECK(sm.view.vfo && sm.view.ch.rx_hz == PR_HZ);
+	run(10000);			// saved
+	radio_sm_init(&sm, now);
+	CHECK(sm.view.vfo && sm.view.ch.rx_hz == PR_HZ && sm.view.ch.bw == RADIO_BW_25K);
+	// The packet TNC is on without a setting, and no setting turns it off
+	aprs_set_test_call("Q1TST");
+	aprs_get_cfg(&c);
+	CHECK(c.packet && c.kiss && c.rx_on);
+	c.packet = c.kiss = c.rx_on = false;
+	c.ssid = 5;
+	c.tx_on = true;
+	c.interval_s = 60;
+	aprs_set_cfg(&c, now);
+	run(200);
+	CHECK(aprs_packet_on() && pk_running);
+	// Nobody uses it: our own beacon goes out, on the APRS frequency
+	fixed_position(481234000, 161234000);
+	CHECK(wait_start(1, 90000) && hw.tx_hz == APRS_HZ);
+	wait_idle();
+	CHECK(sm.view.ch.rx_hz == PR_HZ);
+	// PTT goes first: a frame waits while we talk, and goes out after
+	int starts = hw.starts;
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX && hw.tx_hz == PR_HZ);
+	CHECK(packet_connect("Q9BOX-8", now) == PACKET_OK);
+	run(5000);
+	CHECK(hw.starts == starts && sm.view.state == RS_TX);
+	req(RREQ_PTT, 0);
+	CHECK(next_sent(6000) == 0x3F);
+	box_sends(0x73, NULL);
+	packet_get_view(&v);
+	CHECK(v.state == AX25_LINK_UP);
+	// Connected: no beacon for as long as it lasts
+	starts = hw.starts;
+	run(100000);
+	CHECK(hw.starts == starts);
+	// PTT cuts a frame on the air; it goes again
+	CHECK(packet_send("LM", now) && wait_start(starts + 1, 6000));
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX && !sm.view.packet_tx);
+	run(2000);
+	req(RREQ_PTT, 0);
+	CHECK(next_sent(20000) == 0x00);
+	box_sends(0x21, NULL);
+	packet_disconnect(now);
+	CHECK(next_sent(6000) == 0x53);
+	box_sends(0x73, NULL);
+	// The beacons go on afterwards, and rest again while a computer sends
+	CHECK(wait_start(hw.starts + 1, 90000) && hw.tx_hz == APRS_HZ);
+	wait_idle();
+	static const uint8_t rr[] = { 0x11 };
+	uint8_t f[AX25_FRAME_MAX];
+	size_t n = pk_build(f, "Q1TST", "Q9BOX-8", rr, 1, 0);
+	CHECK(aprs_host_frame(f, n, now) && next_sent(6000) == 0x11);
+	starts = hw.starts;
+	run(300000);
+	CHECK(hw.starts == starts);
+	CHECK(wait_start(starts + 1, 400000) && hw.tx_hz == APRS_HZ);
+	wait_idle();
+	// Somebody talks on the channel: a frame waits for the end
+	aprs_get_cfg(&c);
+	c.tx_on = false;
+	aprs_set_cfg(&c, now);
+	req(RREQ_VFO_SET, APRS_HZ);
+	hw.noise_on_aprs = 30;
+	run(1000);
+	starts = hw.starts;
+	CHECK(sm.view.state == RS_RX && packet_connect("Q9BOX-8", now) == PACKET_OK);
+	run(10000);
+	CHECK(hw.starts == starts);
+	hw.noise_on_aprs = 120;
+	CHECK(next_sent(20000) == 0x3F);
+	// A message away from the APRS frequency isn't acknowledged, on it is
+	packet_disconnect(now);
+	wait_start(hw.starts + 1, 6000);
+	wait_idle();
+	box_sends(0x73, NULL);
+	run(3000);
+	starts = hw.starts;
+	req(RREQ_VFO_SET, PR_HZ);
+	run(700000);
+	starts = hw.starts;
+	rx_line("Q1ABC-9>APZTST::Q1TST-5  :Hello{1");
+	run(5000);
+	CHECK(hw.starts == starts);
+	req(RREQ_VFO_SET, APRS_HZ);
+	run(200);
+	rx_line("Q1ABC-9>APZTST::Q1TST-5  :Hello{2");
+	CHECK(wait_start(starts + 1, 6000) && hw.tx_hz == APRS_HZ);
+	wait_idle();
+	fake_afsk = was;
+}
+#endif
+
 int main(void)
 {
+#if CONFIG_PACKET_FIRST
+	test_packet_first();
+	printf("# aprsRadioTest, packet first: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
+	return failures ? 1 : 0;
+#endif
 	test_defaults();
 	test_beacon_on_air();
 	test_tx_limit();

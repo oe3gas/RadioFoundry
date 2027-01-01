@@ -2,7 +2,7 @@
 # Copyright (c) 2026 The RadioFoundry Authors
 ## title: Packet radio
 ## summary: For 1200 baud packet radio, with a terminal on the radio itself and a TNC for a computer. FM voice stays.
-## Leaves out digital voice modes other than DMR, and what only they or DMR data use.
+## Works in the VFO. Leaves out channels, contacts and digital voice modes other than DMR.
 ##
 ## A release variant (make VARIANT=packet). FM voice, scanning, APRS, the KISS TNC and the network link to a computer
 ## (PPP or USB: KISS over TCP, rig control, the web page) stay. DMR's core stays too: on some radios the received FM
@@ -12,6 +12,8 @@
 # The packet TNC and the terminal (docs/spec/aprs.md 9.2, 9.3)
 CONFIG_PACKET_TNC ?= $(CONFIG_APRS_RX)
 CONFIG_PACKET_TERM ?= $(CONFIG_PACKET_TNC)
+# Packet radio and APRS in the main menu, the VFO only, the packet TNC always on (9.4)
+CONFIG_PACKET_FIRST ?= $(CONFIG_PACKET_TERM)
 # Received FM audio on a computer over the same network link
 CONFIG_NET_USRP ?= $(CONFIG_DMR_IP_GATEWAY)
 # Other digital voice modes: not used for packet radio, and the room goes to the terminal
@@ -42,3 +44,8 @@ CONFIG_SNMP ?= n
 # Broadcast FM and AM receive
 CONFIG_BCAST_FM ?= n
 CONFIG_AM_RX ?= n
+# Channels, zones and contacts aren't in this build's menu: it works in the VFO
+CONFIG_CHANNEL_LIST ?= n
+CONFIG_CHANNEL_EDIT ?= n
+CONFIG_ZONE_EDIT ?= n
+CONFIG_CONTACT_EDIT ?= n

@@ -327,6 +327,10 @@ CONFIG_PACKET_TNC ?= n
 # Packet terminal (core/packet, docs/spec/aprs.md 9.3): the radio connects to a mailbox, node or station itself, without
 # a computer, and shows every frame on the channel (needs PACKET_TNC). Off by default: see config/variants/packet.mk
 CONFIG_PACKET_TERM ?= n
+# A packet radio first (docs/spec/aprs.md 9.4): the VFO only, Packet radio and APRS in the main menu in place of contacts,
+# messages, recent calls, zones and channels, and the packet TNC always on (needs PACKET_TERM and VFO). Off by default:
+# see config/variants/packet.mk
+CONFIG_PACKET_FIRST ?= n
 # APRS iGate rules, RF <-> APRS-IS through the host helper tools/aprs_gate.py (needs APRS_RX and HOSTLINK)
 CONFIG_APRS_IGATE ?= $(if $(and $(filter y,$(CONFIG_APRS_RX)),$(filter y,$(CONFIG_HOSTLINK))),y,n)
 # P25 Phase 1 conventional (core/p25, docs/spec/p25.md): the one switch for everything P25 needs. It brings the air
@@ -382,7 +386,7 @@ CONFIG_GPS_SKY ?= $(CONFIG_GPS)
 
 FEATURES := USB_SERIAL_REQUEST FM SUBTONE DMR DMR_PRIVACY DMR_AES DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR TASK_STACKS \
 	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT DEBUGLINK DEBUGLINK_DMRIP DEBUG_MEM CPS_OPENFW CPS_FAST VFO DIAG BENCH_DIAG FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_PT LANG_ZH CJK_GLYPHS LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_PT LANG_DEFAULT_ZH UI_COLOR UI_SETTINGS SCAN DUAL_WATCH BEEP SIG_TONES FM_TX_TONES DTMF \
-	RX_EXT VOX REF_TRIM SPEAKER_SELECT VIBRATE BT BT_AUDIO BT_HOSTLINK FOTA FOTA_UNSIGNED BT01 GPS STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN SUPPORT_INFO FAULT_TRACE AM_RX BCAST_FM APRS APRS_AFSK APRS_RX PACKET_TNC PACKET_TERM APRS_IGATE GPS_SKY SATELLITE_TLE KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT P25 P25_TRUNK P25_PHASE2 NXDN NXDN_SCRAMBLER YSF AIR_RX_ADAPT
+	RX_EXT VOX REF_TRIM SPEAKER_SELECT VIBRATE BT BT_AUDIO BT_HOSTLINK FOTA FOTA_UNSIGNED BT01 GPS STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN SUPPORT_INFO FAULT_TRACE AM_RX BCAST_FM APRS APRS_AFSK APRS_RX PACKET_TNC PACKET_TERM PACKET_FIRST APRS_IGATE GPS_SKY SATELLITE_TLE KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT P25 P25_TRUNK P25_PHASE2 NXDN NXDN_SCRAMBLER YSF AIR_RX_ADAPT
 
 # The panel's width in pixels: the display class the board's board.toml names (hardware.gallery = "160x128", the width
 # first). Empty when it names none, which counts as a narrow panel
@@ -417,7 +421,9 @@ ifeq ($(HW_DISPLAY),n)
 BOARD_UNSUPPORTED += BACKLIGHT_TEST	# no display: no backlight to measure
 BOARD_UNSUPPORTED += SATELLITE_TLE	# no display: a satellite can't be picked and a pass can't be shown
 BOARD_UNSUPPORTED += PACKET_TERM	# no display: nothing to read a connection's text on
+BOARD_UNSUPPORTED += PACKET_FIRST	# no display: no menu
 CONFIG_PACKET_TERM := n
+CONFIG_PACKET_FIRST := n
 endif
 ifeq ($(HW_SECOND_SOC),y)
 BOARD_UNSUPPORTED += BATTERY_SAVE	# the radio this is part of powers its receiver up and down
@@ -625,6 +631,8 @@ ifneq ($(call feature_on,APRS_RX),)
 endif
 $(foreach f,PACKET_TNC,$(if $(and $(call feature_on,$(f)),$(if $(call feature_on,APRS_RX),,x)),$(error CONFIG_$(f)=y needs CONFIG_APRS_RX=y)))
 $(foreach f,PACKET_TERM,$(if $(and $(call feature_on,$(f)),$(if $(call feature_on,PACKET_TNC),,x)),$(error CONFIG_$(f)=y needs CONFIG_PACKET_TNC=y)))
+$(foreach f,PACKET_FIRST,$(if $(and $(call feature_on,$(f)),$(if $(call feature_on,PACKET_TERM),,x)),$(error CONFIG_$(f)=y needs CONFIG_PACKET_TERM=y)))
+$(foreach f,PACKET_FIRST,$(if $(and $(call feature_on,$(f)),$(if $(call feature_on,VFO),,x)),$(error CONFIG_$(f)=y needs CONFIG_VFO=y)))
 ifneq ($(call feature_on,APRS_IGATE),)
   ifeq ($(and $(call feature_on,APRS_RX),$(call feature_on,HOSTLINK)),)
     $(error CONFIG_APRS_IGATE=y needs CONFIG_APRS_RX=y and CONFIG_HOSTLINK=y)

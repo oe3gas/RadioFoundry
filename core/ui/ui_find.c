@@ -34,12 +34,14 @@ static const struct {
 	const char *syn;
 	uint8_t scr;
 } places[] = {
+#if !CONFIG_PACKET_FIRST
 	{ TRN(TITLE_CONTACTS, "Contacts"), NULL, SCR_CONTACTS }, { TRN(TITLE_MESSAGES, "Messages"), NULL,
 		SCR_MESSAGES },
 	{ TRN(TITLE_RECENT, "Recent"), NULL, SCR_RECENT }, { TRN(TITLE_CHANNELS, "Channels"), NULL, SCR_ZONES },
-		{ TRN(TITLE_TOOLS, "Tools"), NULL, SCR_TOOLS },
-	{ TRN(TITLE_SETTINGS, "Settings"), NULL, SCR_SETTINGS },
 	{ TRX(WORD_VFO, "VFO"), NULL, SCR_ZONES },
+#endif
+	{ TRN(TITLE_TOOLS, "Tools"), NULL, SCR_TOOLS },
+	{ TRN(TITLE_SETTINGS, "Settings"), NULL, SCR_SETTINGS },
 #if CONFIG_DMR_ROAMING
 	{ TRN(TITLE_ROAMING, "Roaming"), "roam site survey beacon interval length wake probe lock", SCR_ROAM },
 #endif

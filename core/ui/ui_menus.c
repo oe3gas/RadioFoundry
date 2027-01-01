@@ -100,6 +100,35 @@ void item_num_set(ui_item_t *it, uint16_t n)
 
 // ======================= Hub =======================
 
+#if CONFIG_PACKET_FIRST
+
+static uint16_t hub_count(void) { return 4; }
+
+static void hub_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t names[] = { TRN(PACKET_TITLE, "Packet radio"), TRX(WORD_APRS, "APRS"), TRN(TITLE_TOOLS, "Tools"),
+		TRN(TITLE_SETTINGS, "Settings") };
+	str_copy(it->label, sizeof it->label, tr(names[i]));
+	item_num(it, (uint16_t)(i + 1u));
+	if (i == 2 && ui_st.scanning) {
+		str_copy(it->value, sizeof it->value, TR(HUB_VALUE_SCANNING, "Scanning"));
+	}
+}
+
+static void hub_select(uint16_t i, bool hold)
+{
+	static const uint8_t scr[] = { SCR_PACKET, SCR_APRS, SCR_TOOLS, SCR_SETTINGS };
+	(void)hold;
+	ui_push(scr[i], 0);
+}
+
+static const ui_scr_def_t hub_screen = {
+	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_0_9_PICK_BACK, "0-9 pick  Back"),
+	.count = hub_count, .item = hub_item, .select = hub_select,
+};
+
+#else
+
 enum { HUB_LAST_CALLER, HUB_CONTACTS, HUB_MESSAGES, HUB_RECENT, HUB_ZONES, HUB_CHANNELS, HUB_TOOLS, HUB_SETTINGS };
 
 static bool hub_has_last(void)
@@ -164,6 +193,8 @@ static const ui_scr_def_t hub_screen = {
 	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_7_OPEN_BACK, "1-7 open  Back"),
 	.count = hub_count, .item = hub_item, .select = hub_select,
 };
+
+#endif
 
 // ======================= Actions on a station or talkgroup =======================
 
@@ -6686,7 +6717,10 @@ static bool tool_shown(uint16_t i)
 #endif
 	return (i != T_POSITION || CONFIG_GPS) && (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER &&
 	       (i != T_SATELLITE || CONFIG_SATELLITE_TLE) && (i != T_ROOMS || CONFIG_YSF) &&
-	       (i != T_PACKET || CONFIG_PACKET_TERM);
+	       (i != T_PACKET || (CONFIG_PACKET_TERM && !CONFIG_PACKET_FIRST)) &&
+	       (i != T_APRS || !CONFIG_PACKET_FIRST) &&	// both in the main menu then
+	       (!CONFIG_PACKET_FIRST || ((i != T_HOTSPOT || CONFIG_HOTSPOT) && (i != T_SFR || CONFIG_SFR) &&
+					 (i != T_ROAM || CONFIG_DMR_ROAMING)));
 }
 
 static uint16_t tools_last;	// the highest tool's number, found on each count (the list counts before the hint)

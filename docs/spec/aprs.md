@@ -509,6 +509,28 @@ open, the status line says so.
 
 Not tried on the radio. Host tests: `ax25LinkTest`, `aprsRadioTestTerm`, `uiFlowTestTerm`.
 
+### 9.4 Packet radio first
+
+`CONFIG_PACKET_FIRST` (off by default, on in the `packet` variant; needs the packet terminal and the VFO) makes packet
+radio the radio's main use:
+
+- **Main menu**: Packet radio, APRS, Tools, Settings. Contacts, Messages, Recent, Zones and Channels are left out, and
+  Tools no longer lists Packet radio and APRS. The codeplug is not touched.
+- **VFO only**: the radio core treats the codeplug as holding no channels (`select_position`), so it starts in the VFO
+  whatever was selected before, and no request leaves it. Dual watch takes the two VFOs. A VFO never set starts 25 kHz
+  wide. The saved zone and channel stay in the settings for a build that uses them.
+- **Packet TNC always on**, with KISS and APRS receive; their rows are left out.
+
+FM voice and the packet TNC share the channel under the rules of 9.2: a frame waits while PTT is held or the squelch is
+open, and PTT cuts a frame on the air, which goes again later. A connection whose frames find no clear channel for
+several minutes ends. The receiver doesn't sleep on an FM channel, as with the packet TNC on in any build.
+
+The radio's own automatic APRS traffic can't rest for as long as the packet TNC is on, as it does in 9.2. It rests during
+a connection of the terminal's and for 10 minutes after a computer's last frame. Acks, the digipeater and the iGate answer
+only what is heard on the APRS frequency (`answers`, `aprs_packet_rests`).
+
+Not tried on the radio. Host tests: `aprsRadioTestFirst`, `uiFlowTestFirst`.
+
 ## 10. UI
 
 Tools > APRS (`ui_aprs.c`): the body shows the callsign and frequency, why nothing can be sent (no callsign, no

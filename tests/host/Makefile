@@ -626,6 +626,12 @@ aprsRadioTestTerm: $(APRSRT) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/ap
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_PACKET_TNC=1 -Iout/gen -DCONFIG_PACKET_TERM=1 -o $@ $(APRSRT) \
 		$(CORE)/packet/packet.c $(CORE)/packet/ax25_link.c $(CORE)/ui/fmt.c $(CORE)/ui/i18n.c -lm
 
+# ... and with packet radio first: the VFO only, the packet TNC always on
+TESTS   += aprsRadioTestFirst
+aprsRadioTestFirst: $(APRSRT) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/aprs/*.h) $(wildcard $(CORE)/packet/*) $(LANG_H)
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_PACKET_TNC=1 -Iout/gen -DCONFIG_PACKET_TERM=1 -DCONFIG_PACKET_FIRST=1 -DCONFIG_VFO=1 -o $@ $(APRSRT) \
+		$(CORE)/packet/packet.c $(CORE)/packet/ax25_link.c $(CORE)/ui/fmt.c $(CORE)/ui/i18n.c -lm
+
 # Air band AM receive through the radio core (docs/spec/airband-and-broadcast.md 3), a fake board with CAP_AM_RX
 TESTS   += radioListenBandsTest
 AMTEST  := radioListenBandsTest.c $(filter-out radioFeaturesTest.c,$(RFTEST))
@@ -737,12 +743,13 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ boardBandTest.c
 
 run: run-core
-run-core: radioCoreTest radioTaskTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest aprsRadioTestPacket ax25LinkTest aprsRadioTestTerm radioCoreTestAir radioCoreTestAirModemVoice \
+run-core: radioCoreTest radioTaskTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest aprsRadioTestPacket ax25LinkTest aprsRadioTestTerm aprsRadioTestFirst radioCoreTestAir radioCoreTestAirModemVoice \
           adcPcmTest sampleTapTest lineTapTest lineTonesTest rx2LinkTest rx2DmrTest dlMemTest keyassignTest volumePotTest volumePotTestTuned powerSwitchTest powerOffTest powerOffTestButton startUpTest boardBandTest batteryTest afskTonegenTest imageStampTest imageStampTestKept bt01Test btDevTest radioCoreTestYsfAprs
 	./aprsRadioTest
 	./aprsRadioTestPacket
 	./ax25LinkTest
 	./aprsRadioTestTerm
+	./aprsRadioTestFirst
 	./afskTonegenTest
 	./radioCoreTest
 	./radioTaskTest
@@ -1081,6 +1088,11 @@ TESTS   += uiFlowTestTerm
 uiFlowTestTerm: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_PACKET_TNC=1 -DCONFIG_PACKET_TERM=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 
+# ... and with packet radio first (9.4)
+TESTS   += uiFlowTestFirst
+uiFlowTestFirst: uiFlowTest.c $(UIDEPS)
+	$(CC) $(UIFLAGS) -DCONFIG_PACKET_TNC=1 -DCONFIG_PACKET_TERM=1 -DCONFIG_PACKET_FIRST=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+
 # UI_LANG=<code> also builds that language in (CONFIG_LANG_<CODE>=1), so a gallery can render in a language that is
 # off by default: make -B uiSim UI_LANG=fr (docs/dev/translating.md). The CJK face compiles to nothing without Chinese
 UI_LANG_FLAG := $(if $(UI_LANG),-DCONFIG_LANG_$(shell echo '$(UI_LANG)' | tr a-z A-Z)=1)
@@ -1125,7 +1137,7 @@ ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiFlowTestPacket uiFlowTestTerm uiSim uiSimLangs beepReel
+run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiFlowTestPacket uiFlowTestTerm uiFlowTestFirst uiSim uiSimLangs beepReel
 	./gfxTest
 	./gfxTestZh
 	./gfxFbEdgeTest
@@ -1137,6 +1149,7 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault 
 	./uiFlowTestSatellite
 	./uiFlowTestPacket
 	./uiFlowTestTerm
+	./uiFlowTestFirst
 	./uiSim --layout
 	./uiSimLangs --asks
 	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run

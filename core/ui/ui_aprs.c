@@ -53,14 +53,16 @@ static const uint8_t rows[] = {
 #if CONFIG_APRS_AFSK && CONFIG_DMR
 	AP_VIA,
 #endif
+#if !CONFIG_PACKET_FIRST	// always on there
 	AP_KISS,
+#endif
 #if CONFIG_APRS_AFSK
 	AP_HEARD,
 #endif
 #if CONFIG_APRS_RX
 	AP_MUTE,	// after Stations heard: the rows above keep their digits
 #endif
-#if CONFIG_PACKET_TNC
+#if CONFIG_PACKET_TNC && !CONFIG_PACKET_FIRST
 	AP_PACKET,
 #endif
 #if CONFIG_APRS_AFSK

@@ -212,6 +212,11 @@ void packet_tx(const uint8_t *frame, size_t n, uint32_t now_ms)
 	mon_add(frame, n, true, now_ms);
 }
 
+bool packet_busy(void)
+{
+	return pk.link.state != AX25_LINK_OFF;
+}
+
 void packet_tick(uint8_t waiting, uint32_t now_ms)
 {
 	uint8_t state = pk.link.state, left = pk.link.nseg;

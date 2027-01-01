@@ -38,6 +38,7 @@
 #define MSG_RETRY_MS	30000u		// message retries at 30, 60, 120 s
 #define MSG_DUP_MS	30000u
 #define IDENT_CHECK_MS	5000u
+#define PACKET_HOST_MS	600000u	// how long after its last frame a computer still counts as using the packet TNC
 
 enum { K_BEACON, K_STATUS, K_MSG, K_ACK, K_HOST, K_GATE, K_DIGI,
        K_PACKET, K_TERM };	// on the radio's channel: the host's, the packet terminal's
@@ -52,6 +53,28 @@ static inline bool on_channel(uint8_t kind)
 bool aprs_packet_on(void)
 {
 	return CONFIG_PACKET_TNC && aprs_s.cfg.packet && aprs_s.cfg.kiss;
+}
+
+bool aprs_packet_rests(uint32_t now_ms)
+{
+#if CONFIG_PACKET_FIRST
+	return packet_busy() || (aprs_s.pk_host && now_ms - aprs_s.pk_host_ms < PACKET_HOST_MS);
+#else
+	(void)now_ms;
+	return aprs_packet_on();
+#endif
+}
+
+// What we send by ourselves for a packet heard (an ack, a digipeated or gated packet): not while packet radio has the
+// radio, nor for what is heard away from the APRS frequency, which the packet TNC listens on too
+static bool answers(uint32_t now_ms)
+{
+#if CONFIG_PACKET_FIRST
+	if (aprs_s.pk_rx_hz != aprs_cfg_freq(&aprs_s.cfg)) {
+		return false;
+	}
+#endif
+	return !aprs_packet_rests(now_ms);
 }
 
 // --- Configuration ---
@@ -749,6 +772,11 @@ void aprs_ax25_tick(const aprs_radio_t *r, uint32_t now_ms)
 		aprs_s.block = block;
 		aprs_changed();
 	}
+#if CONFIG_PACKET_FIRST
+	if (now_ms - aprs_s.pk_host_ms >= PACKET_HOST_MS) {
+		aprs_s.pk_host = false;		// not compared again 49.7 days later
+	}
+#endif
 #if CONFIG_PACKET_TNC
 	packet_channel(r);
 #else
@@ -1013,7 +1041,7 @@ static void message_in(const ax25_frame_t *f, const aprs_parsed_t *p)
 		memcpy(aprs_s.v.last_msg_from, from, sizeof(aprs_s.v.last_msg_from));
 		aprs_changed();
 	}
-	if (p->msgno[0] != '\0' && aprs_s.block == APRS_OK && !aprs_packet_on()) {	// the host's to ack
+	if (p->msgno[0] != '\0' && aprs_s.block == APRS_OK && answers(aprs_s.now)) {	// else the host's to ack
 		size_t n = aprs_build_ack(from, p->msgno, false, aprs_s.info, sizeof(aprs_s.info));
 		if (n != 0) {
 			queue_frame(K_ACK, aprs_path_text(aprs_s.cfg.path), aprs_s.info, n);
@@ -1083,12 +1111,12 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	if (p.type == APRS_T_THIRD_PARTY && aprs_s.me_ok) {
 		third_party_in(&f);
 	}
-	if (aprs_s.cfg.igate && !aprs_packet_on() && aprs_s.cfg.kiss && aprs_s.me_ok && CONFIG_APRS_IGATE &&
+	if (aprs_s.cfg.igate && answers(now_ms) && aprs_s.cfg.kiss && aprs_s.me_ok && CONFIG_APRS_IGATE &&
 	    aprs_igate_rf_to_is(&aprs_s.dedup_gate, &f, &aprs_s.me, now_ms, aprs_s.gate, sizeof(aprs_s.gate)) == APRS_GATE_OK) {
 		host_is_line(aprs_s.gate, strlen(aprs_s.gate));
 		aprs_s.v.igated++;
 	}
-	if (aprs_s.cfg.digi != APRS_DIGI_OFF && !aprs_packet_on() && aprs_s.me_ok && aprs_s.block == APRS_OK) {
+	if (aprs_s.cfg.digi != APRS_DIGI_OFF && answers(now_ms) && aprs_s.me_ok && aprs_s.block == APRS_OK) {
 		ax25_frame_t out;
 		uint8_t buf[AX25_FRAME_MAX];
 		if (aprs_digi(&aprs_s.dedup_digi, &f, &out, &aprs_s.me, aprs_s.cfg.digi, now_ms)) {
@@ -1619,6 +1647,10 @@ bool aprs_host_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 		if (!ok) {
 			aprs_s.v.host_dropped++;
 		}
+#if CONFIG_PACKET_FIRST
+		aprs_s.pk_host = aprs_s.pk_host || ok;
+		aprs_s.pk_host_ms = ok ? now_ms : aprs_s.pk_host_ms;
+#endif
 		UNLOCK();
 		return ok;
 	}

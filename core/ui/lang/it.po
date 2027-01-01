@@ -957,7 +957,7 @@ msgctxt "APRS_HINT_TYPING"
 msgid "0-9 type  OK set  Back"
 msgstr "0-9 digita  OK imposta  Indietro"
 
-#: core/ui/ui_aprs.c core/ui/ui_packet.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c
 msgctxt "HINT_0_9_PICK_BACK"
 msgid "0-9 pick  Back"
 msgstr "0-9 scegli  Indietro"
@@ -1953,6 +1953,11 @@ msgid "Up Down page  Back"
 msgstr "Su Giù pagina  Indietro"
 
 #: core/ui/ui_menus.c
+msgctxt "HUB_VALUE_SCANNING"
+msgid "Scanning"
+msgstr "Scansione"
+
+#: core/ui/ui_menus.c
 msgctxt "HUB_ROW_LAST_CALLER"
 msgid "Last caller"
 msgstr "Ultimo chiamante"
@@ -1966,11 +1971,6 @@ msgstr "Zone"
 msgctxt "HUB_VALUE_NEW"
 msgid " new"
 msgstr " nuovi"
-
-#: core/ui/ui_menus.c
-msgctxt "HUB_VALUE_SCANNING"
-msgid "Scanning"
-msgstr "Scansione"
 
 #: core/ui/ui_menus.c
 msgctxt "WHY_CHANNELS_NOT_IN_BUILD"

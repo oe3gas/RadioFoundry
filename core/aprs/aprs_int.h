@@ -84,6 +84,10 @@ typedef struct {
 	uint8_t k_txdelay, k_persist, k_slot;	// the host's KISS parameters (10 ms units, p, 10 ms units)
 	uint8_t pk_block;		// aprs_block_t for the host's frames on the selected channel
 	bool pk_away;			// dual watch is on the other channel: they wait
+#if CONFIG_PACKET_FIRST
+	uint32_t pk_host_ms;		// the host's last frame
+	bool pk_host;			// ... within PACKET_HOST_MS
+#endif
 	uint32_t pk_hz;			// the selected channel's transmit frequency, 0: no packets there
 	uint32_t pk_rx_hz;		// the receive path runs for the channel on this frequency
 #endif
@@ -134,6 +138,14 @@ static inline uint16_t aprs_kmh_to_kn(uint16_t kmh)
 // A settings record being changed that holds no APRS settings yet gets the defaults, marked stored, so one field can
 // be saved into it
 void aprs_cfg_store_defaults(settings_t *s);
+
+// Our own automatic traffic rests for packet radio (lock held): while the packet TNC is on, or, where it always is
+// (CONFIG_PACKET_FIRST), during a connection of ours and while a computer uses it
+#if CONFIG_APRS_AFSK
+bool aprs_packet_rests(uint32_t now_ms);
+#else
+static inline bool aprs_packet_rests(uint32_t now_ms) { (void)now_ms; return false; }
+#endif
 
 // --- What the engine asks of the AX.25 half; nothing when it isn't built ---
 #if CONFIG_APRS_AFSK

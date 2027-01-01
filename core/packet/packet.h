@@ -70,6 +70,7 @@ void packet_peers_store(void);
 
 // --- core/aprs, its lock held ---
 void packet_init(void);
+bool packet_busy(void);		// a connection, or one being made or ended
 void packet_rx(const uint8_t *frame, size_t n, uint32_t now_ms);	// a received frame with a valid address field
 void packet_tx(const uint8_t *frame, size_t n, uint32_t now_ms);	// a frame that went out
 // waiting: frames of packet_queue's still in the queue or on the air

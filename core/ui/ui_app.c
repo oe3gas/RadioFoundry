@@ -1099,6 +1099,10 @@ static void zone_go(uint16_t zi, bool home)
 
 static void zone_step(int dir)
 {
+#if CONFIG_PACKET_FIRST
+	(void)dir;	// the VFO only
+	return;
+#endif
 #if CONFIG_DUAL_WATCH
 	if (ui_dual_zone_step(dir))	// dual watch: the selected channel's zone, and the watch goes on
 		return;

@@ -2914,6 +2914,21 @@ static int check_satellite_path_endpoint_colors(void)
 
 #if CONFIG_PACKET_TNC
 // The APRS page of a build with the packet TNC, which has a row more: these flows only (uiFlowTestPacket)
+#if CONFIG_PACKET_FIRST
+// A packet radio first (aprs.md 9.4): the VFO, and four rows in the main menu
+static const flow_t packet_flows[] = {
+	{ "F the main menu", "aprs:packet", "ok", "screen=hub shows=Packet_radio shows=APRS shows=Tools shows=Settings hides=Contacts hides=Zones "
+	  "hides=Messages hides=Recent hides=Channels", 1, false },
+	{ "F settings is the last row", "aprs:packet", "ok 4", "screen=settings", 2, false },
+	{ "F packet radio, without its APRS and TNC rows", "aprs:packet", "ok 1 up",
+	  "screen=packet shows=Stations_heard hides=Packet_TNC hides=APRS", 3, false },
+	{ "F APRS, without the switches that are always on", "aprs:packet", "ok 2", "screen=aprs hides=Packet_TNC hides=KISS", 2, false },
+	{ "F Tools has neither", "aprs:packet", "ok 3", "screen=tools hides=Packet_radio hides=APRS", 2, false },
+	{ "F # on Home", "aprs:packet", "ctx", "screen=packet", 1, false },
+	{ "F a digit on Home types a frequency", "aprs:packet", "1", "screen=home vfo=1", 1, false },
+	{ "F connect from the main menu", "aprs:packet packetpeer", "ok 1 2 1", "screen=packet-terminal shows=Calling", 4, false },
+};
+#else
 static const flow_t packet_flows[] = {
 	{ "P packet off says nothing", "", "ok 6 8", "screen=aprs hides=Packet_on hides=Packet:", 3, false },
 	{ "P the packet channel", "aprs:packet", "ok 6 8", "screen=aprs shows=Packet_on_144.95", 3, false },
@@ -2976,6 +2991,7 @@ static const flow_t packet_flows[] = {
 	{ "T * elsewhere is quick settings", "aprs:packet down ctx", "quick", "screen=quick", 1, false },
 #endif
 };
+#endif
 #endif
 
 int main(void)

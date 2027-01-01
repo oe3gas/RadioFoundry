@@ -75,7 +75,7 @@
 set -u
 # Switches the maximal configuration leaves off on every board: bench diagnostics, never in a release, and the packet
 # terminal, which takes 10 KB of RAM and has the packet variant's build of its own
-MAXIMAL_SKIP="BENCH_DIAG DEBUGLINK_DMRIP PACKET_TERM"
+MAXIMAL_SKIP="BENCH_DIAG DEBUGLINK_DMRIP PACKET_TERM PACKET_FIRST"
 cd "$(dirname "$0")/.." || exit 2
 
 QUICK=0

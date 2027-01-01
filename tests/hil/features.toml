@@ -380,6 +380,10 @@ switch = "PACKET_TERM"
 spec = "docs/spec/aprs.md"
 source = ["core/packet/ax25_link.c", "core/packet/packet.c", "core/ui/ui_packet.c"]
 
+[feature.packet_first]
+switch = "PACKET_FIRST"
+spec = "docs/spec/aprs.md"
+
 [feature.aprs_igate]
 switch = "APRS_IGATE"
 spec = "docs/spec/aprs.md"

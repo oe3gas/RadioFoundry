@@ -89,7 +89,8 @@ static void send(const char *line)
 
 enum { PK_TERM, PK_CONNECT, PK_MONITOR, PK_HEARD, PK_TNC, PK_APRS, PK_COUNT };
 
-static uint16_t pk_count(void) { return PK_COUNT; }
+// The packet TNC always on and APRS in the main menu: the last two rows go
+static uint16_t pk_count(void) { return CONFIG_PACKET_FIRST ? PK_TNC : PK_COUNT; }
 
 static const char *pk_body(void)
 {

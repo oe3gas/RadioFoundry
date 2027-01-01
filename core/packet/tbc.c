@@ -73,6 +73,7 @@ static struct {
 	bool history_older;
 	uint32_t told[SYNC_LIST];	// read mails in the running request
 	uint8_t ntold;
+	bool kill_asked;		// deletions went out, none is answered yet
 	uint32_t tell_ms;
 	uint8_t sync, sent, got;
 	uint16_t left;
@@ -1044,6 +1045,7 @@ static void ask_sync(void)
 	} else if (!put_line(t)) {
 		return;
 	}
+	tb.kill_asked = kill;
 	tb.sync = TBC_SYNC_MAIL;
 	tb.rq = RQ_SYNC;
 }
@@ -1278,9 +1280,20 @@ static void box_error(const char *s)
 static void sync_end(const char *s)
 {
 	char w[12];
+	uint32_t from = tb.mail_seq;
 	tb.left = (uint16_t)next_number(&s);
 	if (value_of(s, "seq", w, sizeof(w))) {
 		tb.mail_seq = number(w);
+	}
+	// Asked for again only while it gets somewhere: a mailbox that answers oddly must not keep the radio sending
+	if (tb.mail_seq == from) {
+		tb.left = 0;
+	}
+	if (tb.kill_asked) {
+		for (uint8_t i = 0; i < tb.nmail; i++) {
+			tb.mail[i].flags &= (uint8_t)~TBC_MAIL_KILL;
+		}
+		tb.kill_asked = false;
 	}
 	told_read();
 	tb.rq = RQ_NONE;
@@ -1294,6 +1307,7 @@ static void killed(const char *s)
 	char w[16];
 	int i = find(next_number(&s));
 	(void)word(&s, w, sizeof(w));
+	tb.kill_asked = false;
 	if (i < 0) {
 		return;
 	}

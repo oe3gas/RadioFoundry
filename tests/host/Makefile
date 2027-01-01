@@ -626,6 +626,13 @@ aprsRadioTestTerm: $(APRSRT) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/ap
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_PACKET_TNC=1 -Iout/gen -DCONFIG_PACKET_TERM=1 -o $@ $(APRSRT) \
 		$(CORE)/packet/packet.c $(CORE)/packet/ax25_link.c $(CORE)/ui/fmt.c $(CORE)/ui/i18n.c -lm
 
+# The mailbox client (9.5) and its key, under the sanitizers: what it reads comes from another station
+TESTS   += tbcTest
+TBCLIB  := $(CORE)/packet/tbc.c $(CORE)/packet/packet_key.c $(CORE)/support/ed25519.c $(CORE)/support/sha512.c $(CORE)/support/sha256.c
+tbcTest: tbcTest.c sim/tbc_box.h $(TBCLIB) $(wildcard $(CORE)/packet/*.h) $(wildcard $(CORE)/support/*.h) $(LANG_H)
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -Iout/gen -DCONFIG_PACKET_TNC=1 -DCONFIG_PACKET_TERM=1 -DCONFIG_PACKET_TBC=1 -DPACKET_KEY_TEST \
+		-Wshadow -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tbcTest.c $(TBCLIB) $(CORE)/ui/fmt.c $(CORE)/ui/i18n.c
+
 # ... and with packet radio first: the VFO only, the packet TNC always on
 TESTS   += aprsRadioTestFirst
 aprsRadioTestFirst: $(APRSRT) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/aprs/*.h) $(wildcard $(CORE)/packet/*) $(LANG_H)
@@ -743,13 +750,14 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ boardBandTest.c
 
 run: run-core
-run-core: radioCoreTest radioTaskTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest aprsRadioTestPacket ax25LinkTest aprsRadioTestTerm aprsRadioTestFirst radioCoreTestAir radioCoreTestAirModemVoice \
+run-core: radioCoreTest radioTaskTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest aprsRadioTestPacket ax25LinkTest aprsRadioTestTerm aprsRadioTestFirst tbcTest radioCoreTestAir radioCoreTestAirModemVoice \
           adcPcmTest sampleTapTest lineTapTest lineTonesTest rx2LinkTest rx2DmrTest dlMemTest keyassignTest volumePotTest volumePotTestTuned powerSwitchTest powerOffTest powerOffTestButton startUpTest boardBandTest batteryTest afskTonegenTest imageStampTest imageStampTestKept bt01Test btDevTest radioCoreTestYsfAprs
 	./aprsRadioTest
 	./aprsRadioTestPacket
 	./ax25LinkTest
 	./aprsRadioTestTerm
 	./aprsRadioTestFirst
+	./tbcTest
 	./afskTonegenTest
 	./radioCoreTest
 	./radioTaskTest
@@ -1142,7 +1150,7 @@ ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiFlowTestPacket uiFlowTestTerm uiFlowTestFirst uiSim uiSimLangs beepReel
+run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiFlowTestPacket uiFlowTestTerm uiFlowTestFirst uiFlowTestMailbox uiSim uiSimLangs beepReel
 	./gfxTest
 	./gfxTestZh
 	./gfxFbEdgeTest
@@ -1155,6 +1163,7 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault 
 	./uiFlowTestPacket
 	./uiFlowTestTerm
 	./uiFlowTestFirst
+	./uiFlowTestMailbox
 	./uiSim --layout
 	./uiSimLangs --asks
 	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run

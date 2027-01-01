@@ -19,6 +19,7 @@ static struct {
 	char out[6000];		// answers the client hasn't read
 	size_t from, to;
 	bool unknown_key;	// it waits for the operator
+	bool deaf;		// it doesn't answer deletions
 	bool busy;		// the link takes nothing
 	char last[1200];	// the last command, its lines and all
 	char log[4000];		// every command's first line
@@ -61,6 +62,11 @@ static void box_command(const char *s)
 			box_say("//M 37 P Y - 88 Q4WAB Q0SIM - b37 1829600000 Re: Sked 80m");
 			box_say("//M 36 P Y - 20 Q0SIM Q1ABC - b36 1829500000 Hello");
 			box_say("//MSG 41 3\nHello,\nwe meet on Friday at 19:00 on 144.950. Do you have time? Then bring the meter.\n73, Ann");
+		}
+		const char *k = strstr(s, " k=");
+		for (k = k != NULL && !box.deaf ? k + 3 : ""; *k >= '0' && *k <= '9'; k += strspn(k, "0123456789"), k += *k == ',') {
+			snprintf(t, sizeof t, "//K %d ok", atoi(k));
+			box_say(t);
 		}
 		box_say("//SYNCEND 0 seq=77");
 	} else if (strncmp(s, "//GET ", 6) == 0) {

@@ -108,6 +108,9 @@ typedef struct {
 	char entry_digits[UI_ENTRY_MAX + 1];
 	const char *toast;		// one-line message over the hint row, NULL = none
 	uint8_t quick_focus;		// 0..8 = tiles 1..9
+#if CONFIG_PACKET_TBC
+	const char *strip_word;		// in the status strip in place of the channel's mode, NULL: the mode
+#endif
 	bool quick_edit;		// the focused tile's value editor is open
 	uint8_t brightness;		// backlight percent chosen in quick settings
 	uint8_t tone_target;		// Tone editor: RADIO_TONE_BOTH, RADIO_TONE_TX or RADIO_TONE_RX

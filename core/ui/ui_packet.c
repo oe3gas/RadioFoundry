@@ -26,7 +26,7 @@ static const tr_id_t events[] = { TRN(PACKET_EVENT_CONNECTED, "Connected"), TRN(
 #define EVENTS	(sizeof events / sizeof events[0])
 _Static_assert(EVENTS == AX25_LINK_EV_LOST + 1u, "a text for every ax25_link_event_t");
 
-static const char *state_word(const packet_view_t *v)
+const char *ui_packet_state(const packet_view_t *v)
 {
 	switch (v->state) {
 	case AX25_LINK_CONNECTING: return TR(PACKET_STATE_CALLING, "Calling");
@@ -50,7 +50,7 @@ static const char *why_not(const aprs_view_t *a)
 	return a->packet_block != APRS_OK ? TR(APRS_WHY_PACKET_CHANNEL, "Packet: pick an FM channel in a ham band.") : NULL;
 }
 
-static void dial(const char *path)
+void ui_packet_dial(const char *path)
 {
 	aprs_view_t a;
 	(void)ui_svc_aprs_view(&a);
@@ -69,9 +69,15 @@ static void dial(const char *path)
 	if (ui_frame()->scr == SCR_PACKET_CONNECT) {
 		ui_pop();
 	}
+#if CONFIG_PACKET_TBC
+	if (ui_frame()->scr != SCR_PACKET_TERM) {	// it goes on to the terminal when the station is no TinyBox
+		ui_push(SCR_TBC_SYNC, 0);
+	}
+#else
 	if (ui_frame()->scr != SCR_PACKET_TERM) {
 		ui_push(SCR_PACKET_TERM, 0);
 	}
+#endif
 }
 
 static void send(const char *line)
@@ -109,7 +115,7 @@ static const char *pk_body(void)
 		sb_freq(&b, a.packet_hz);
 	}
 	sb_chr(&b, '\n');
-	sb_str(&b, state_word(&v));
+	sb_str(&b, ui_packet_state(&v));
 	if (v.state != AX25_LINK_OFF) {
 		sb_chr(&b, ' ');
 		sb_str(&b, v.peer);
@@ -256,7 +262,7 @@ static void conn_item(uint16_t i, ui_item_t *it)
 
 static void call_typed(void)
 {
-	dial(ui_menus_packet_typed());
+	ui_packet_dial(ui_menus_packet_typed());
 }
 
 static void conn_select(uint16_t i, bool hold)
@@ -265,7 +271,7 @@ static void conn_select(uint16_t i, bool hold)
 	char call[PACKET_PEER_MAX + 1];
 	uint32_t ms;
 	if (conn_row(i, call, &ms)) {
-		dial(call);
+		ui_packet_dial(call);
 	} else {
 		ui_menus_packet_text(TRN(PACKET_TITLE_CALL, "Callsign, digipeater"), PACKET_PEER_MAX, UI_PACKET_TEXT_CALL, call_typed);
 	}
@@ -637,7 +643,7 @@ static void term_draw(void)
 	ui_svc_packet_view(&v);
 	gfx_clear(ui_col.bg);
 	int y = ui_draw_top(ui_view(), &ui_st, v.state != AX25_LINK_OFF ? v.peer : TR(PACKET_TITLE_TERMINAL, "Terminal"),
-		state_word(&v)) + 1;
+		ui_packet_state(&v)) + 1;
 	int end = ui_st.hints || ui_st.toast != NULL ? L->hint_y : gfx_height();
 	int rows = (end - y) / f->h, cols = (gfx_width() - 3) / f->w;
 	uint16_t total = 0;
@@ -704,7 +710,7 @@ static bool term_key(const input_event_t *ev)
 				term_up = 0;
 				type_line();
 			} else {
-				ui_toast(state_word(&v));
+				ui_toast(ui_packet_state(&v));
 			}
 			return true;
 		}
@@ -839,13 +845,16 @@ void ui_packet_tick(void)
 	bool up = v.state == AX25_LINK_UP && was == AX25_LINK_CONNECTING;
 	bool down = v.state == AX25_LINK_OFF && was != AX25_LINK_OFF;
 	was = v.state;
+#if CONFIG_PACKET_TBC
+	up = up && scr != SCR_TBC_SYNC;		// shows it itself too
+#endif
 	if ((up || down) && scr != SCR_PACKET_TERM) {	// the terminal shows it itself
 		static char msg[48];
 		sbuf_t b;
 		sb_init(&b, msg, sizeof msg);
 		sb_str(&b, v.peer);
 		sb_str(&b, ": ");
-		sb_str(&b, state_word(&v));
+		sb_str(&b, ui_packet_state(&v));
 		ui_toast(msg);
 	}
 }

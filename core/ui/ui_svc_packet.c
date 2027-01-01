@@ -7,6 +7,7 @@
 #include "aprs/aprs.h"
 #include "storage/storage.h"
 #include "packet/packet_key.h"
+#include "codeplug/codeplug_kv.h"
 #include "hal_time.h"
 
 void ui_svc_packet_view(packet_view_t *v)
@@ -58,6 +59,33 @@ static void store_job(void *ctx)
 }
 
 #if CONFIG_PACKET_TBC
+static uint8_t phrases;
+static bool phrases_read, phrases_dirty;
+
+uint8_t ui_svc_packet_phrases(void)
+{
+	uint8_t v = 0;
+	if (!phrases_read) {
+		phrases_read = true;
+		phrases = codeplug_kv_get(CODEPLUG_KEY_PACKET_PHRASES, &v, 1) > 0 && v == 1u ? 1u : 0u;
+	}
+	return phrases;
+}
+
+void ui_svc_packet_set_phrases(uint8_t language)
+{
+	(void)ui_svc_packet_phrases();
+	phrases = language == 1u ? 1u : 0u;
+	phrases_dirty = true;
+}
+
+static void phrases_job(void *ctx)
+{
+	(void)ctx;
+	phrases_dirty = false;		// a write that fails keeps it until the radio is off
+	(void)codeplug_kv_set_u32(CODEPLUG_KEY_PACKET_PHRASES, phrases);
+}
+
 static void key_job(void *ctx)
 {
 	(void)ctx;
@@ -71,6 +99,9 @@ void ui_svc_packet_poll(void)
 		(void)storage_job_post(store_job, NULL);	// busy with another job: the next tick tries again
 	}
 #if CONFIG_PACKET_TBC
+	if (phrases_dirty) {
+		(void)storage_job_post(phrases_job, NULL);
+	}
 	if (packet_key_due(hal_millis())) {
 		(void)storage_job_post(key_job, NULL);
 	}

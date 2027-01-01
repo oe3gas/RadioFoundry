@@ -42,6 +42,7 @@
 #define CODEPLUG_KEY_BT_PEER	0x1E00u		// the Bluetooth paired list, 0x1E00 + slot (0x1E00-0x1E0F; core/bt)
 #define CODEPLUG_KEY_PACKET_PEER	0x1F00u	// packet stations connected to, the last first (0x1F00-0x1F03; core/packet)
 #define CODEPLUG_KEY_PACKET_ID	0x1F10u		// the secret key the radio shows mailboxes who it is with (core/packet)
+#define CODEPLUG_KEY_PACKET_PHRASES 0x1F11u	// uint: the language of the mailbox client's phrases, 0 English, 1 German
 
 // How a key's value is encoded (docs/spec/codeplug-settings.md 3.1): the encoding, never a width. A type is never
 // redefined, only grown by appending bytes

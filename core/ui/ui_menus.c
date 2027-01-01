@@ -80,6 +80,12 @@ extern const ui_scr_def_t ui_dual_screen, ui_dual_pick_screen, ui_dual_zone_scre
 extern const ui_scr_def_t ui_packet_screen, ui_packet_connect_screen, ui_packet_term_screen, ui_packet_menu_screen,
 	ui_packet_pick_screen, ui_packet_mon_screen, ui_packet_frame_screen;	// ui_packet.c
 #endif
+#if CONFIG_PACKET_TBC
+extern const ui_scr_def_t ui_tbc_screen, ui_tbc_sync_screen, ui_tbc_mail_screen, ui_tbc_read_screen, ui_tbc_menu_screen,
+	ui_tbc_to_screen, ui_tbc_phrase_screen, ui_tbc_check_screen, ui_tbc_boards_screen, ui_tbc_chat_screen,
+	ui_tbc_chatmenu_screen, ui_tbc_lines_screen, ui_tbc_react_screen, ui_tbc_stations_screen, ui_tbc_rubrics_screen,
+	ui_tbc_bulletins_screen;	// ui_tbc.c
+#endif
 #if CONFIG_YSF
 extern const ui_scr_def_t ui_rooms_screen, ui_room_list_screen;	// ui_rooms.c
 #endif
@@ -117,7 +123,7 @@ static void hub_item(uint16_t i, ui_item_t *it)
 
 static void hub_select(uint16_t i, bool hold)
 {
-	static const uint8_t scr[] = { SCR_PACKET, SCR_APRS, SCR_TOOLS, SCR_SETTINGS };
+	static const uint8_t scr[] = { SCR_PACKET_START, SCR_APRS, SCR_TOOLS, SCR_SETTINGS };
 	(void)hold;
 	ui_push(scr[i], 0);
 }
@@ -2240,6 +2246,13 @@ static uint8_t text_prefix;
 #if CONFIG_PACKET_TERM
 static tr_id_t text_title;		// in the prefix's place, TR_NONE: the prefix
 #endif
+#if CONFIG_PACKET_TBC
+// The mailbox client's texts: letters with umlauts, and words to pick (ui_tbc_word) with Up / Down instead of stepping
+// the last character. OK takes the word picked; typing or Back lets go of it
+#define TEXT_NO_WORD	0xFFu
+static bool text_words;
+static uint8_t text_word;		// the word picked, TEXT_NO_WORD: none
+#endif
 
 static void text_open(char *target, uint8_t max, uint8_t screen)
 {
@@ -2247,6 +2260,10 @@ static void text_open(char *target, uint8_t max, uint8_t screen)
 	text_done = NULL;
 #if CONFIG_PACKET_TERM
 	text_title = TR_NONE;
+#if CONFIG_PACKET_TBC
+	text_words = false;
+	text_word = TEXT_NO_WORD;
+#endif
 	bool message = screen == SCR_MESSAGE_TEXT || screen == SCR_PACKET_TEXT;
 #else
 	bool message = screen == SCR_MESSAGE_TEXT;
@@ -2330,8 +2347,21 @@ static void text_enter(void)
 	text_mode = TEXT_UPPER;
 }
 
+// A letter's other case, also past ASCII (Latin-1): a sharp s has only one
+static char text_lower(char c)
+{
+	return (uint8_t)c == 0xDFu ? c : (char)(c - 'A' + 'a');
+}
+
+static bool text_upper_letter(char c)
+{
+	return (c >= 'A' && c <= 'Z') || (uint8_t)c >= 0xC0u;
+}
+
 static char text_case(char c)
 {
+	if (text_mode == TEXT_LOWER && text_upper_letter(c))
+		return text_lower(c);
 	return text_mode == TEXT_LOWER && c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c;
 }
 
@@ -2350,7 +2380,7 @@ static char text_char(const char *set, uint8_t idx)
 	if (idx < n)
 		return idx == n - 1u ? set[idx] : text_case(set[idx]);	// the letters in the mode's case, then the digit
 	char c = set[idx - n];
-	return text_mode == TEXT_LOWER ? c : (char)(c - 'A' + 'a');	// then the other case
+	return text_mode == TEXT_LOWER ? c : text_lower(c);	// then the other case
 }
 
 #if CONFIG_PACKET_TERM
@@ -2361,6 +2391,9 @@ void ui_menus_packet_text(tr_id_t title, uint8_t max, uint8_t kind, void (*done)
 	text_done = done;
 	text_title = title;
 	text_prefix = kind == UI_PACKET_TEXT_LINE ? TEXT_MESSAGE : TEXT_NAME;	// the hint: OK sends, or keeps
+#if CONFIG_PACKET_TBC
+	text_words = kind == UI_PACKET_TEXT_LINE || kind == UI_PACKET_TEXT_PART;
+#endif
 	text_mode = kind == UI_PACKET_TEXT_NUMBER ? TEXT_DIGITS : kind == UI_PACKET_TEXT_CALL ? TEXT_UPPER : TEXT_LOWER;
 }
 
@@ -2379,6 +2412,85 @@ static void text_append(char c)
 	text_buf[text_len++] = c;
 	text_buf[text_len] = 0;
 }
+
+// The keys' characters: letters, the digit
+static const char *const text_keys[10] = { " 0+#*", ".-/,'&()@_!?1", "ABC2", "DEF3", "GHI4", "JKL5", "MNO6", "PQRS7", "TUV8",
+	"WXYZ9" };
+
+static const char *text_set(int8_t k)
+{
+	// The AnyTone keypad prints + on 0 and the space on * (board.text_star_space): 0 starts at +
+	if (k == 0 && board.text_star_space)
+		return "+0#*";
+#if CONFIG_PACKET_TBC
+	if (text_words)
+		switch (k) {
+		case 1: return ".,?!-/:;'\"()@_&+1";
+		case 2: return "ABC\xC4" "2";
+		case 6: return "MNO\xD6" "6";
+		case 7: return "PQRS\xDF" "7";
+		case 8: return "TUV\xDC" "8";
+		default: break;
+		}
+#endif
+	return text_keys[k];
+}
+
+#if CONFIG_PACKET_TBC
+// Below the text on a large display: the words, and what the keys type. Returns where it starts
+static int text_help_draw(int end)
+{
+	const font_t *f = ui_layout.small, *s = ui_layout.tiny;
+	static const char tags[] = "123456789*0#";
+	int w = gfx_width(), kh = f->h + 4, y = end - 4 * kh;
+	for (int i = 0; i < 12; i++) {
+		char k[2] = { tags[i], 0 }, t[8];
+		int x = w * (i % 3) / 3, ky = y + i / 3 * kh, n = 0;
+		if (i == 9) {
+			str_copy(t, sizeof t, board.text_star_space ? "_" : "<-");
+		} else if (i == 11) {
+			str_copy(t, sizeof t, text_mode == TEXT_UPPER ? "123" : text_mode == TEXT_DIGITS ? "abc" : "ABC");
+		} else if (i == 10) {
+			str_copy(t, sizeof t, board.text_star_space ? "+" : "_");
+		} else {
+			const char *set = text_set((int8_t)(tags[i] - '0'));
+			while (set[n] && set[n] != tags[i] && n < 5) {
+				t[n] = text_case(set[n]);
+				n++;
+			}
+			t[n] = 0;
+		}
+		gfx_rect(x, ky, w / 3 - 1, kh - 2, ui_col.line);
+		int kx = gfx_text(f, x + 3, ky + 1, k, ui_col.warn);
+		gfx_text(f, kx + 2, ky + 1, t, ui_col.fg);
+	}
+	// The words, two rows from the bottom up
+	char word[20];
+	int x = 2, rows = 1;
+	for (uint8_t i = 0; ui_tbc_word(i, word, sizeof word); i++) {
+		int ww = gfx_text_width(s, word) + 8;
+		if (x + ww > w) {
+			x = 2;
+			rows++;
+		}
+		x += ww + 4;
+	}
+	y -= rows * (s->h + 5) + 4;
+	x = 2;
+	int wy = y;
+	for (uint8_t i = 0; ui_tbc_word(i, word, sizeof word); i++) {
+		int ww = gfx_text_width(s, word) + 8;
+		if (x + ww > w) {
+			x = 2;
+			wy += s->h + 5;
+		}
+		gfx_round_fill(x, wy, ww, s->h + 2, i == text_word ? ui_col.focus : ui_col.line);
+		gfx_text(s, x + 4, wy + 1, word, i == text_word ? ui_col.focus_fg : ui_col.fg);
+		x += ww + 4;
+	}
+	return y - 2;
+}
+#endif
 
 static void text_draw(void)
 {
@@ -2419,6 +2531,14 @@ static void text_draw(void)
 	int y = ui_draw_top(ui_view(), &ui_st, prefix, title) + 2;
 	// The count sits bottom right of the entry area, on a line of its own so the text never runs under it
 	int bottom = L->hint_y - L->small->h;
+#if CONFIG_PACKET_TBC
+	char picked[20];
+	if (text_words && gfx_bpp() > 1 && gfx_width() >= 200 && gfx_height() >= 300) {
+		bottom = text_help_draw(L->hint_y - 1) - L->small->h;
+	} else if (text_words && text_word != TEXT_NO_WORD && ui_tbc_word(text_word, picked, sizeof picked)) {
+		gfx_text(L->small, 0, bottom, picked, ui_col.fg);	// no room for all: the one picked
+	}
+#endif
 	sb_init(&b, linebuf, sizeof linebuf);
 	sb_u32(&b, text_len, 1);
 	sb_chr(&b, '/');
@@ -2460,15 +2580,40 @@ static void text_draw(void)
 
 static bool text_key_fn(const input_event_t *ev)
 {
-	// A key's characters within the timing window: its letters, its digit, its letters in the other case (text_char)
-	static const char *const keys[10] = { " 0+#*", ".-/,'&()@_!?1", "ABC2", "DEF3", "GHI4", "JKL5", "MNO6", "PQRS7",
-		"TUV8", "WXYZ9" };
 	bool press = ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG;
 	uint32_t now = hal_millis();
+#if CONFIG_PACKET_TBC
+	if (text_words && (board.caps & CAP_KEYPAD)) {
+		char word[20];
+		int step = ev->action == ACT_NAV_DOWN || ev->action == ACT_NAV_RIGHT ? 1 : ev->action == ACT_NAV_UP ? -1 : 0;
+		if (step != 0 && ev->gesture != GESTURE_UP) {
+			text_word = (uint8_t)(text_word == TEXT_NO_WORD ? (step > 0 ? 0 : -1) : text_word + step);
+			if (text_word != TEXT_NO_WORD && !ui_tbc_word(text_word, word, sizeof word))
+				text_word = TEXT_NO_WORD;
+			text_key = -1;
+			ui_dirty();
+			return true;
+		}
+		if (text_word != TEXT_NO_WORD && press) {
+			uint8_t pick = text_word;
+			text_word = TEXT_NO_WORD;
+			ui_dirty();
+			if (ev->action == ACT_BACK)
+				return true;
+			if (ev->action == ACT_SELECT && ui_tbc_word(pick, word, sizeof word)) {
+				if (text_len > 0 && text_buf[text_len - 1] != ' ')
+					text_append(' ');
+				for (const char *p = word; *p; p++)
+					text_append(*p);
+				text_append(' ');
+				return true;
+			}
+		}
+	}
+#endif
 	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9 && press) {
 		int8_t k = (int8_t)(ev->action - ACT_DIGIT_0);
-		// The AnyTone keypad prints + on 0 and the space on * (board.text_star_space): 0 starts at +
-		const char *set = k == 0 && board.text_star_space ? "+0#*" : keys[k];
+		const char *set = text_set(k);	// its characters within the timing window, in turn (text_char)
 		if (text_mode == TEXT_DIGITS || ev->gesture == GESTURE_LONG) {
 			text_append((char)('0' + k));	// 123, or a held digit: the digit itself
 			text_key = -1;
@@ -6881,7 +7026,7 @@ static void tools_select(uint16_t row, bool hold)
 	case T_ROOMS: ui_rooms_open(); break;
 #endif
 #if CONFIG_PACKET_TERM
-	case T_PACKET: ui_push(SCR_PACKET, 0); break;
+	case T_PACKET: ui_push(SCR_PACKET_START, 0); break;
 #endif
 	default: break;
 	}
@@ -8694,6 +8839,15 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_PACKET_TERM] = &ui_packet_term_screen, [SCR_PACKET_MENU] = &ui_packet_menu_screen,
 	[SCR_PACKET_PICK] = &ui_packet_pick_screen, [SCR_PACKET_TEXT] = &packet_text_screen,
 	[SCR_PACKET_MON] = &ui_packet_mon_screen, [SCR_PACKET_FRAME] = &ui_packet_frame_screen,
+#endif
+#if CONFIG_PACKET_TBC
+	[SCR_TBC] = &ui_tbc_screen, [SCR_TBC_SYNC] = &ui_tbc_sync_screen, [SCR_TBC_MAIL] = &ui_tbc_mail_screen,
+	[SCR_TBC_READ] = &ui_tbc_read_screen, [SCR_TBC_MENU] = &ui_tbc_menu_screen, [SCR_TBC_TO] = &ui_tbc_to_screen,
+	[SCR_TBC_PHRASE] = &ui_tbc_phrase_screen, [SCR_TBC_CHECK] = &ui_tbc_check_screen,
+	[SCR_TBC_BOARDS] = &ui_tbc_boards_screen, [SCR_TBC_CHAT] = &ui_tbc_chat_screen,
+	[SCR_TBC_CHATMENU] = &ui_tbc_chatmenu_screen, [SCR_TBC_LINES] = &ui_tbc_lines_screen,
+	[SCR_TBC_REACT] = &ui_tbc_react_screen, [SCR_TBC_STATIONS] = &ui_tbc_stations_screen,
+	[SCR_TBC_RUBRICS] = &ui_tbc_rubrics_screen, [SCR_TBC_BULLETINS] = &ui_tbc_bulletins_screen,
 #endif
 #if CONFIG_YSF
 	[SCR_ROOMS] = &ui_rooms_screen, [SCR_ROOM_LIST] = &ui_room_list_screen,

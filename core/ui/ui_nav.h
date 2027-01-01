@@ -14,6 +14,9 @@
 #include "i18n.h"
 #include "config.h"	// the switches that shape the types below
 #include "fmt.h"
+#if CONFIG_PACKET_TERM
+#include "packet/packet.h"
+#endif
 
 typedef enum {
 	SCR_HOME, SCR_QUICK, SCR_HUB, SCR_FIND, SCR_ACTIONS, SCR_CONTACTS, SCR_MESSAGES, SCR_MESSAGE, SCR_COMPOSE,
@@ -56,6 +59,18 @@ typedef enum {
 	// commands, a number picked from a list, a line typed, the monitor and one frame of it (ui_packet_tick: in a row)
 	SCR_PACKET, SCR_PACKET_CONNECT, SCR_PACKET_TERM, SCR_PACKET_MENU, SCR_PACKET_PICK, SCR_PACKET_TEXT, SCR_PACKET_MON,
 	SCR_PACKET_FRAME,
+#endif
+#if CONFIG_PACKET_TBC
+	// The mailbox client (ui_tbc.c): the start page, login and exchange, mail (the boxes, one, its menu), writing (to
+	// whom, phrases, looking it over), chat (boards, one, its menu, a line picked, a reaction), stations, bulletins
+	// (ui_tbc_tick: in a row)
+	SCR_TBC, SCR_TBC_SYNC, SCR_TBC_MAIL, SCR_TBC_READ, SCR_TBC_MENU, SCR_TBC_TO, SCR_TBC_PHRASE, SCR_TBC_CHECK,
+	SCR_TBC_BOARDS, SCR_TBC_CHAT, SCR_TBC_CHATMENU, SCR_TBC_LINES, SCR_TBC_REACT, SCR_TBC_STATIONS, SCR_TBC_RUBRICS,
+	SCR_TBC_BULLETINS,
+#define SCR_TBC_LAST	SCR_TBC_BULLETINS
+#define SCR_PACKET_START	SCR_TBC		// what packet radio's menu entries open
+#else
+#define SCR_PACKET_START	SCR_PACKET
 #endif
 #if CONFIG_BACKLIGHT_TEST
 	SCR_BL_TEST,			// Settings > Advanced > Backlight tests
@@ -151,10 +166,20 @@ typedef struct {
 
 #if CONFIG_PACKET_TERM
 // Packet radio's typed texts (ui_menus.c): done runs once the text is kept and reads it with ui_menus_packet_typed
-enum { UI_PACKET_TEXT_LINE, UI_PACKET_TEXT_CALL, UI_PACKET_TEXT_NUMBER };	// starts in abc, ABC, 123
+// Starts in abc, ABC, 123, abc; OK sends a line, and keeps the others
+enum { UI_PACKET_TEXT_LINE, UI_PACKET_TEXT_CALL, UI_PACKET_TEXT_NUMBER, UI_PACKET_TEXT_PART };
 void ui_menus_packet_text(tr_id_t title, uint8_t max, uint8_t kind, void (*done)(void));
 const char *ui_menus_packet_typed(void);
 void ui_packet_tick(void);	// every UI tick (ui_packet.c)
+const char *ui_packet_state(const packet_view_t *v);	// "Connected", "Calling", why it ended
+void ui_packet_dial(const char *path);	// connect, and show how it goes
+#endif
+#if CONFIG_PACKET_TBC
+void ui_tbc_tick(void);		// every UI tick (ui_tbc.c)
+uint8_t ui_tbc_unread(void);	// mails
+bool ui_tbc_word(uint8_t i, char *out, size_t cap);	// the words the typing page offers, false past the last
+// Draw the screen on top as the list it is: for a screen with a draw of its own, on a display too small for that
+void ui_draw_this_list(void);
 #endif
 #if CONFIG_YSF
 // Rooms (ui_rooms.c): open its page, or say it needs a YSF channel

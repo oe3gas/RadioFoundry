@@ -244,7 +244,7 @@ void aprs_tick(const aprs_radio_t *r, uint32_t now_ms)
 
 	LOCK();
 	aprs_s.now = now_ms;
-	aprs_ax25_tick(now_ms);
+	aprs_ax25_tick(r, now_ms);
 	// The position in use (position.h), exact: the beacon formats apply the ambiguity
 	position_fix_t fx;
 	uint8_t src = position_fix(&fx, now_ms);

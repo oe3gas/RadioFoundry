@@ -36,9 +36,9 @@
 #define MSG_DUP_MS	30000u
 #define IDENT_CHECK_MS	5000u
 
-enum { K_BEACON, K_STATUS, K_MSG, K_ACK, K_HOST, K_GATE, K_DIGI };
+enum { K_BEACON, K_STATUS, K_MSG, K_ACK, K_HOST, K_GATE, K_DIGI, K_PACKET };	// K_PACKET: the host's, on the radio's channel
 
-static uint8_t rf_block(void);
+static uint8_t rf_block(uint32_t hz);
 
 bool aprs_packet_on(void)
 {
@@ -189,7 +189,7 @@ static void __attribute__((noinline)) take_codeplug(const settings_t *st, const 
 		if (region == APRS_REGION_CUSTOM) {
 			aprs_s.cfg.freq_hz = cp->tx_hz;
 		}
-		aprs_s.block = rf_block();
+		aprs_s.block = rf_block(aprs_cfg_freq(&aprs_s.cfg));
 	}
 	if (new_path) {
 		aprs_s.cfg.path = path;
@@ -315,7 +315,7 @@ void aprs_ax25_identity_from(const settings_t *st)
 	if (have_cp) {
 		memcpy(aprs_s.comment, cp.comment, sizeof(aprs_s.comment));
 	}
-	aprs_s.block = rf_block();
+	aprs_s.block = rf_block(aprs_cfg_freq(&aprs_s.cfg));
 	aprs_changed();
 	bool writing = aprs_s.cp_writing;
 	UNLOCK();
@@ -348,9 +348,8 @@ static bool band_tx(uint32_t hz)
 	return false;
 }
 
-static uint8_t rf_block(void)
+static uint8_t rf_block(uint32_t hz)
 {
-	uint32_t hz = aprs_cfg_freq(&aprs_s.cfg);
 	if (!aprs_s.me_ok) {
 		return APRS_NO_CALL;
 	}
@@ -651,7 +650,43 @@ void aprs_ax25_poll(uint32_t now_ms)
 	}
 }
 
-void aprs_ax25_tick(uint32_t now_ms)
+#if CONFIG_PACKET_TNC
+// The selected channel, as the host's frames go out on it, and the frames that can't go any more: the host's once the
+// user left the channel they were for or the packet TNC is off, rather than on another frequency later; ours with the APRS
+// frequency gone, as they would hold the host's up
+static void packet_channel(const aprs_radio_t *r)
+{
+	bool on = aprs_packet_on(), moved = false;
+	aprs_s.pk_away = r->packet_away;
+	if (!r->packet_away) {
+		uint8_t block = rf_block(r->packet_hz);
+		moved = r->packet_hz != aprs_s.pk_hz;
+		if (on && (block != aprs_s.pk_block || moved)) {
+			aprs_changed();
+		}
+		aprs_s.pk_block = block;
+		aprs_s.pk_hz = r->packet_hz;
+	}
+	if (aprs_s.taken != 0) {
+		return;
+	}
+	for (size_t at = 0; at < aprs_s.q_used;) {
+		size_t sz = QUEUE_HDR + q_len(at);
+		bool packet = aprs_s.q[at + 2u] == K_PACKET;
+		if (packet ? on && !moved && aprs_s.pk_block == APRS_OK : !on || aprs_s.block == APRS_OK) {
+			at += sz;
+			continue;
+		}
+		memmove(&aprs_s.q[at], &aprs_s.q[at + sz], aprs_s.q_used - at - sz);
+		aprs_s.q_used = (uint16_t)(aprs_s.q_used - sz);
+		aprs_s.qn--;
+		aprs_s.v.txq_dropped++;
+		aprs_changed();
+	}
+}
+#endif
+
+void aprs_ax25_tick(const aprs_radio_t *r, uint32_t now_ms)
 {
 	// The wait after a busy or failed try ends here, once: an old rf_next_ms compared 24.8 days later would read as
 	// in the future
@@ -680,11 +715,16 @@ void aprs_ax25_tick(uint32_t now_ms)
 		aprs_changed();
 	}
 #endif
-	uint8_t block = rf_block();
+	uint8_t block = rf_block(aprs_cfg_freq(&aprs_s.cfg));
 	if (block != aprs_s.block) {
 		aprs_s.block = block;
 		aprs_changed();
 	}
+#if CONFIG_PACKET_TNC
+	packet_channel(r);
+#else
+	(void)r;
+#endif
 }
 
 void aprs_ax25_service(void)
@@ -692,6 +732,11 @@ void aprs_ax25_service(void)
 	// This half's view fields first: the returns below leave them set
 	aprs_s.v.freq_hz = aprs_cfg_freq(&aprs_s.cfg);
 	aprs_s.v.block = aprs_s.block;
+#if CONFIG_PACKET_TNC
+	aprs_s.v.packet = aprs_packet_on();
+	aprs_s.v.packet_block = aprs_s.pk_block;
+	aprs_s.v.packet_hz = aprs_s.pk_hz;
+#endif
 	aprs_s.v.msg_pending = aprs_s.out.active;
 	aprs_s.v.msg_tries = aprs_s.out.tries;
 	aprs_s.v.msg_acked = aprs_s.out.acked;
@@ -787,6 +832,7 @@ static aprs_station_t *station_touch(const char *call)
 	return s;
 }
 
+// p NULL: no APRS packet, only who sent it is known. What the station sent by APRS before stays
 static void station_update(const ax25_frame_t *f, const aprs_parsed_t *p)
 {
 	char call[AX25_CALL_LEN + 4];
@@ -800,8 +846,13 @@ static void station_update(const ax25_frame_t *f, const aprs_parsed_t *p)
 	}
 	s->heard_ms = aprs_s.now;
 	s->direct = direct;
-	s->type = p->type;
 	s->count++;
+	// Text the APRS parser makes nothing of (an identification, a beacon to CQ) is packet radio's too
+	s->packet = p == NULL || (aprs_packet_on() && (p->type == APRS_T_OTHER || p->type == APRS_T_UNKNOWN));
+	if (p == NULL) {
+		return;
+	}
+	s->type = p->type;
 	if (p->has_pos && p->type != APRS_T_OBJECT && p->type != APRS_T_ITEM) {	// an object's position isn't its sender's
 		s->has_pos = true;
 		s->lat = p->pos.lat;
@@ -966,6 +1017,11 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	if (!ok && aprs_packet_on() && ax25_control_at(frame, n) != 0) {	// connected mode, other protocols: the host's
 		aprs_s.v.rx_frames++;
 		host_emit(KISS_CMD_DATA, frame, n);
+		// The addresses are valid (ax25_control_at), so ax25_decode filled them whatever it made of the rest
+		if (!(aprs_s.me_ok && ax25_addr_equal(&f.src, &aprs_s.me))) {
+			station_update(&f, NULL);
+			aprs_s.v.stations = aprs_s.nst;
+		}
 		aprs_changed();
 		UNLOCK();
 		return;
@@ -1069,6 +1125,11 @@ void aprs_rx_release(void)
 
 uint32_t aprs_rx_freq(void)
 {
+#if CONFIG_PACKET_TNC
+	if (aprs_packet_on()) {
+		return aprs_s.pk_rx_hz;		// the channel it runs for
+	}
+#endif
 	return aprs_s.cfg.rx_on && aprs_can_receive() ? aprs_cfg_freq(&aprs_s.cfg) : 0u;
 }
 
@@ -1082,8 +1143,14 @@ void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 {
 	const hal_afsk_t *h = board.afsk;
 	bool own = rx_by_board();
-	bool want = aprs_s.cfg.rx_on && r->fm_rx && r->rx_hz != 0 && r->rx_hz == aprs_cfg_freq(&aprs_s.cfg) &&
+	bool want = aprs_s.cfg.rx_on && r->fm_rx && r->rx_hz != 0 &&
+		    (r->rx_hz == aprs_cfg_freq(&aprs_s.cfg) || (aprs_packet_on() && r->packet_rx)) &&
 		    (own || rx_by_stream());
+#if CONFIG_PACKET_TNC
+	if (want) {
+		aprs_s.pk_rx_hz = r->rx_hz;
+	}
+#endif
 	// The wait only after a refusal: an old rx_retry_ms compared 24.8 days later would read as in the future
 	if (want && !aprs_s.rx_running && (!aprs_s.rx_retry_wait || (int32_t)(now_ms - aprs_s.rx_retry_ms) >= 0)) {
 		aprs_s.rx_peak = 0;
@@ -1165,10 +1232,30 @@ bool aprs_rx_listening(void)
 #endif
 }
 
+// The queue's first frame is the host's for the radio's channel (lock held)
+static bool head_packet(void)
+{
+	return CONFIG_PACKET_TNC && aprs_s.qn > 0 && aprs_s.q[2] == K_PACKET;
+}
+
+// The queue's first frame may go out now (lock held)
+static bool head_ready(void)
+{
+	if (aprs_s.qn == 0 || aprs_s.taken != 0) {
+		return false;
+	}
+#if CONFIG_PACKET_TNC
+	if (head_packet()) {
+		return aprs_s.pk_block == APRS_OK && !aprs_s.pk_away;
+	}
+#endif
+	return aprs_s.block == APRS_OK;
+}
+
 bool aprs_rf_pending(void)
 {
 	LOCK();
-	bool p = aprs_s.qn > 0 && aprs_s.taken == 0 && aprs_s.block == APRS_OK && !aprs_s.rf_wait;
+	bool p = head_ready() && !aprs_s.rf_wait;
 	UNLOCK();
 	return p;
 }
@@ -1177,16 +1264,18 @@ bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 {
 	LOCK();
 	aprs_s.now = now_ms;
-	if (aprs_s.qn == 0 || aprs_s.block != APRS_OK || aprs_s.taken != 0) {
+	if (!head_ready()) {
 		UNLOCK();
 		return false;
 	}
 	uint8_t txdelay = aprs_s.cfg.txdelay;
 	size_t tones = TONES_BYTES;
+	bool packet = head_packet();
+	job->packet = packet;
 	job->persist = CSMA_PERSIST;
 	job->slot_ms = CSMA_SLOT * 10u;
 #if CONFIG_PACKET_TNC
-	if (aprs_packet_on()) {
+	if (packet) {
 		txdelay = aprs_s.k_txdelay != 0 ? aprs_s.k_txdelay : txdelay;
 		tones = PACKET_TONES;
 		job->persist = aprs_s.k_persist;
@@ -1201,9 +1290,10 @@ bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 		bool ok = hdlc_enc_flags(&e, flags);
 		n = 0;
 		// Frames back to back, one flag between them, as many as fit with the tail. A flag leaves the NRZI level as
-		// it found it and resets the stuffing count, so taking the tail's extra flags back off is exact
+		// it found it and resets the stuffing count, so taking the tail's extra flags back off is exact. The
+		// packet TNC's frames and ours go to different channels: one kind at a time
 		size_t at = 0;
-		while (ok && n < aprs_s.qn) {
+		while (ok && n < aprs_s.qn && (aprs_s.q[at + 2u] == K_PACKET) == packet) {
 			hdlc_enc_t keep = e;
 			uint16_t len = q_len(at);
 			if (!hdlc_enc_frame(&e, &aprs_s.q[at + QUEUE_HDR], len) || !hdlc_enc_flags(&e, TAIL_FLAGS)) {
@@ -1353,7 +1443,7 @@ bool aprs_send_message_opts(const char *to, const char *text, uint8_t flags)
 		xl += cn;
 	}
 	LOCK();
-	if (rf_block() != APRS_OK) {
+	if (rf_block(aprs_cfg_freq(&aprs_s.cfg)) != APRS_OK) {
 		UNLOCK();
 		return false;
 	}
@@ -1477,16 +1567,18 @@ bool aprs_host_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	bool ok = ax25_decode(frame, n, &f) && f.control == AX25_CONTROL_UI;
 	LOCK();
 	aprs_s.v.host_in++;
+#if CONFIG_PACKET_TNC
 	if (aprs_packet_on()) {
-		// Transparent: any frame with a valid address field, as it is. What stays is ours to keep: an amateur
-		// frequency, our callsign set (block), the queue's room
-		ok = ax25_control_at(frame, n) != 0 && aprs_s.block == APRS_OK && queue_raw(K_HOST, frame, n);
+		// Transparent: any frame with a valid address field, as it is. What stays is ours to keep: an FM channel on
+		// an amateur frequency, our callsign set (pk_block), the queue's room
+		ok = ax25_control_at(frame, n) != 0 && aprs_s.pk_block == APRS_OK && queue_raw(K_PACKET, frame, n);
 		if (!ok) {
 			aprs_s.v.host_dropped++;
 		}
 		UNLOCK();
 		return ok;
 	}
+#endif
 	// Station identification: the source must be our callsign (any SSID); the APRS rules (amateur frequency,
 	// callsign) apply as to our own packets; a burst of HOST_BURST, then one per HOST_REFILL_MS
 	ok = ok && aprs_s.cfg.kiss && aprs_s.me_ok && strcmp(f.src.call, aprs_s.me.call) == 0 && aprs_s.host_tokens > 0 &&

@@ -82,6 +82,10 @@ typedef struct {
 	bool o_mid;			// its closing FEND still to send
 #if CONFIG_PACKET_TNC
 	uint8_t k_txdelay, k_persist, k_slot;	// the host's KISS parameters (10 ms units, p, 10 ms units)
+	uint8_t pk_block;		// aprs_block_t for the host's frames on the selected channel
+	bool pk_away;			// dual watch is on the other channel: they wait
+	uint32_t pk_hz;			// the selected channel's transmit frequency, 0: no packets there
+	uint32_t pk_rx_hz;		// the receive path runs for the channel on this frequency
 #endif
 	uint8_t host_tokens;
 	uint32_t host_refill_ms;
@@ -142,7 +146,7 @@ void aprs_ax25_identity_from(const settings_t *st);
 // Every tick, outside the lock: the identity again when the codeplug changed, and now and then
 void aprs_ax25_poll(uint32_t now_ms);
 // Every tick, lock held, before the beacon triggers: the host's rate limit, old station positions, what blocks RF
-void aprs_ax25_tick(uint32_t now_ms);
+void aprs_ax25_tick(const aprs_radio_t *r, uint32_t now_ms);
 // A beacon is due (lock held): the packet is built, queued for RF when rf says so and RF isn't blocked, and sent to
 // APRS-IS when that is on. True when it went anywhere
 bool aprs_ax25_beacon(const position_fix_t *f, bool rf);
@@ -161,7 +165,7 @@ static inline void aprs_ax25_init(uint32_t now_ms) { (void)now_ms; }
 static inline void aprs_ax25_identity(void) {}
 static inline void aprs_ax25_identity_from(const settings_t *st) { (void)st; }
 static inline void aprs_ax25_poll(uint32_t now_ms) { (void)now_ms; }
-static inline void aprs_ax25_tick(uint32_t now_ms) { (void)now_ms; }
+static inline void aprs_ax25_tick(const aprs_radio_t *r, uint32_t now_ms) { (void)r; (void)now_ms; }
 static inline bool aprs_ax25_beacon(const position_fix_t *f, bool rf) { (void)f; (void)rf; return false; }
 static inline void aprs_ax25_service(void) {}
 static inline bool aprs_ax25_can_send(void) { return false; }

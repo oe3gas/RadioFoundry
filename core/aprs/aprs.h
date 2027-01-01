@@ -114,6 +114,11 @@ typedef struct {
 	uint16_t next_s;	// to the next time based beacon, 0xFFFF none
 	uint8_t last_why;	// aprs_why_t of the last beacon
 	uint32_t last_ms;	// when (0 = none yet)
+#if CONFIG_PACKET_TNC
+	bool packet;		// the packet TNC is in use
+	uint8_t packet_block;	// aprs_block_t of its frames: they go out on the radio's channel, not on freq_hz
+	uint32_t packet_hz;	// that channel's transmit frequency, 0: it can't send packets (not FM, receive only)
+#endif
 	uint32_t rf_sent, rf_failed, rf_busy;	// RF transmissions done, failed, given up on a busy channel
 	uint8_t rf_fail;	// aprs_rf_result_t of the last failed one (APRS_RF_SENT: none yet)
 	uint32_t dmr_sent, dmr_failed;
@@ -147,6 +152,7 @@ typedef struct {
 	uint8_t type;		// aprs_type_t of the last packet
 	bool direct : 1;	// heard without a digipeater
 	bool has_pos : 1;
+	bool packet : 1;	// the last packet was no APRS: connected mode, another protocol, a text beacon
 	char text[24];		// comment / status (truncated)
 } aprs_station_t;
 
@@ -164,6 +170,10 @@ typedef struct {
 	bool can_rf;		// an FM APRS transmission could start now (nothing else on the air, no PTT, no scan ...)
 	bool fm_rx;		// receiving FM (the receive path's audio is worth demodulating)
 	uint32_t rx_hz;		// on this frequency: APRS receive runs only on the APRS frequency
+	// The packet TNC's channel is the one the user selected
+	bool packet_away;	// dual watch is on the other channel: the next two are not the selected one's
+	bool packet_rx;		// a channel to receive packets on (FM, not a scan's, AM or broadcast)
+	uint32_t packet_hz;	// where the channel transmits, 0 when it can't send packets
 	bool on_dmr;		// the channel is DMR with the call stack running (digital positions can go out); with dual
 				// watch, only while the receiver is on the selected channel
 	uint32_t own_dmr_id;
@@ -183,6 +193,7 @@ void aprs_reload(void);
 typedef struct {
 	uint32_t hz;
 	bool narrow;
+	bool packet;		// the packet TNC's frames: on the radio's channel (its frequencies and width replace hz, narrow)
 	uint8_t level;
 	const uint8_t *tones;
 	uint16_t nbits;

@@ -6554,6 +6554,7 @@ static void aprs_rf_end(radio_sm_t *sm, aprs_rf_result_t r, uint32_t now_ms)
 	sm->aprs_phase = APRS_RF_OFF;
 	sm->view.state = RS_IDLE;
 	sm->view.aprs_tx = false;
+	sm->view.packet_tx = false;
 	aprs_rf_done(r, now_ms);
 	tune(sm, now_ms);	// the channel again (DMR set up again if it was DMR)
 #if CONFIG_SCAN
@@ -6579,7 +6580,18 @@ static void aprs_rf_abort(radio_sm_t *sm, uint32_t now_ms)
 static bool aprs_stays(const radio_sm_t *sm)
 {
 	return aprs_packet_on() && aprs_rx_listening() && sm->board_mode == RADIO_MODE_FM &&
-	       sm->view.ch.mode == RADIO_MODE_FM && sm->view.ch.rx_hz == sm->aprs_job.hz;
+	       sm->view.ch.mode == RADIO_MODE_FM && (sm->aprs_job.packet || sm->view.ch.rx_hz == sm->aprs_job.hz);
+}
+
+// The user's channel as the packet TNC's: an FM one the user is on, not a scan's
+static bool packet_channel(const radio_sm_t *sm)
+{
+#if CONFIG_SCAN
+	if (scan_on(&sm->scan) && !dual_running(sm)) {
+		return false;
+	}
+#endif
+	return sm->view.ch.mode == RADIO_MODE_FM && !sm->view.am && !sm->view.bcast && !sm->hotspot;
 }
 
 static void aprs_rf_start(radio_sm_t *sm, uint32_t now_ms)
@@ -6587,6 +6599,12 @@ static void aprs_rf_start(radio_sm_t *sm, uint32_t now_ms)
 	static const subtone_t none = { TONE_NONE, 0 };
 	if (!aprs_rf_take(&sm->aprs_job, now_ms)) {
 		return;
+	}
+	uint32_t listen_hz = sm->aprs_job.hz;
+	if (sm->aprs_job.packet) {	// as PTT would: where the channel sends, after listening where it receives
+		sm->aprs_job.hz = sm->view.ch.tx_hz;
+		sm->aprs_job.narrow = sm->view.ch.bw != RADIO_BW_25K;
+		listen_hz = sm->view.ch.rx_hz;
 	}
 #if CONFIG_SCAN && CONFIG_DUAL_WATCH
 	if (dual_running(sm)) {
@@ -6605,7 +6623,7 @@ static void aprs_rf_start(radio_sm_t *sm, uint32_t now_ms)
 	sm->aprs_listen_ms = now_ms;
 	sm->aprs_rand ^= now_ms;
 	if (!aprs_stays(sm)) {
-		board.radio->rx(sm->aprs_job.hz, sm->aprs_job.narrow ? RADIO_BW_12K5 : RADIO_BW_25K, &none);
+		board.radio->rx(listen_hz, sm->aprs_job.narrow ? RADIO_BW_12K5 : RADIO_BW_25K, &none);
 	}
 	outputs(sm);
 	changed(sm);
@@ -6639,6 +6657,7 @@ static void aprs_rf_service(radio_sm_t *sm, const radio_status_t *st, uint32_t n
 		sm->view.last_tx_ms = now_ms != 0 ? now_ms : 1;
 		sm->view.tx_deny = TXDENY_NONE;
 		sm->view.aprs_tx = true;
+		sm->view.packet_tx = sm->aprs_job.packet;
 		outputs(sm);
 		changed(sm);
 		// APRS's own power level when it has one, else the radio's current one (a temporary change included), as for
@@ -6663,7 +6682,7 @@ static void aprs_rf_service(radio_sm_t *sm, const radio_status_t *st, uint32_t n
 	case APRS_RF_SEND:
 		if (!board.afsk->tx_busy()) {
 			aprs_rf_end(sm, APRS_RF_SENT, now_ms);
-		} else if (now_ms - sm->aprs_ms > (aprs_packet_on() ? PACKET_SEND_MAX_MS : APRS_SEND_MAX_MS)) {
+		} else if (now_ms - sm->aprs_ms > (sm->aprs_job.packet ? PACKET_SEND_MAX_MS : APRS_SEND_MAX_MS)) {
 			aprs_rf_end(sm, APRS_RF_TIMEOUT, now_ms);
 		}
 		break;
@@ -6690,7 +6709,17 @@ static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
 	sm->aprs_was_tx = tx_now;
 	aprs_radio_t r;
 	memset(&r, 0, sizeof(r));
+	// Dual watch: only on the selected channel, the one PTT and the beacon belong to, not the other it looks at
+#if CONFIG_DUAL_WATCH
+	bool selected = !dual_running(sm) || sm->dual_at == sm->dual_sel || sm->rx2_on;
+#else
+	bool selected = true;
+#endif
+	(void)selected;
 #if CONFIG_APRS_AFSK
+	r.packet_away = !selected;
+	r.packet_rx = selected && packet_channel(sm);
+	r.packet_hz = r.packet_rx && !sm->view.ch.rx_only ? sm->view.ch.tx_hz : 0u;
 	r.can_rf = aprs_can_start(sm);
 	r.fm_rx = (sm->aprs_phase == APRS_RF_OFF || (sm->aprs_phase == APRS_RF_LISTEN && aprs_stays(sm))) &&
 		  sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot &&
@@ -6698,12 +6727,6 @@ static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
 	r.rx_hz = sm->view.ch.rx_hz;
 #endif
 #if CONFIG_DMR
-	// Dual watch: only on the selected channel, the one PTT and the beacon belong to, not the other it looks at
-#if CONFIG_DUAL_WATCH
-	bool selected = !dual_running(sm) || sm->dual_at == sm->dual_sel || sm->rx2_on;
-#else
-	bool selected = true;
-#endif
 	r.on_dmr = sm->dmr_running && !sm->hotspot && selected;
 	r.own_dmr_id = sm->own_id;
 #endif

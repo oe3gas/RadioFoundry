@@ -217,7 +217,7 @@ Received FM audio comes from one of two places (`aprs.c`, `rx_service`):
    too late.
 
 The path runs while the receive setting is on, the radio receives FM on the APRS frequency (`aprs_cfg_freq`: the
-region's, or the custom one) and no APRS transmission is under way. Anywhere else the stream is left alone: a
+region's, or the custom one; with the packet TNC on, any FM channel, 9.2) and no APRS transmission is under way. Anywhere else the stream is left alone: a
 repeater channel's audio isn't APRS, and battery saving would be blocked for nothing. While it runs, battery saving
 (`radio-features.md`) stays off: a sleeping receiver misses packets, and the squelch closes only after 300 ms of
 noise readings over the line (`RADIO_SQL_CLOSE_POLLS_APRS`) instead of 50 ms. A board whose decoder audio doesn't
@@ -436,6 +436,7 @@ too (`aprs_packet_on`); turning it on in the menu turns KISS on.
 
 | | KISS TNC | Packet TNC |
 |---|---|---|
+| Channel | the APRS frequency | the channel or VFO the user is on |
 | Frames from the host | UI frames from our callsign | every frame with a valid address field, unchanged |
 | Frames to the host | UI frames with PID F0 | every frame with a valid address field and FCS |
 | Rate limit | a burst of 3, then one per 10 s | none: the host paces |
@@ -445,11 +446,23 @@ too (`aprs_packet_on`); turning it on in the menu turns KISS on.
 | After a busy channel or an abort | tried again after 15 s | tried again after 0.5 s |
 | Given up | after 3 tries | the same: 30 s on a busy channel |
 
+- The host's frames are keyed as PTT would be: on the selected channel's transmit frequency and width, after listening
+  on its receive frequency (`job.packet`, `radio_sm.c` `packet_channel`). No subtone is sent, and the APRS page's Power
+  applies. The APRS frequency is for the radio's own packets, and each transmission holds frames of one kind only.
+- A channel that isn't FM, is receive only, belongs to a scan or lies outside the amateur bands takes no frames: they are
+  refused (`aprs.host_dropped`), and the APRS page says so. Frames still waiting when the user changes the channel are
+  dropped (`aprs.txq_dropped`), not sent on the new one. In dual watch the selected channel counts; frames wait while
+  the receiver is on the other.
+- The receive path (section 5.3) runs on every such FM channel, not only on the APRS frequency. Mute APRS audio stays
+  with the APRS frequency.
+- While the host's frames are on the air the status shows `AX25 PR TX` (`radio_view_t.packet_tx`), for the radio's own
+  packets `TX APRS`. An APRS frame from the host counts as the host's.
+- Every station heard goes into Stations heard. One whose last frame was not APRS (connected mode, another protocol,
+  text the APRS parser makes nothing of) is marked PR there; a position it sent by APRS stays. No RAM: a flag bit.
 - What stays: the amateur bands, a callsign set in the radio, carrier sense before each transmission, PTT first.
 - The radio sends nothing of its own accord: automatic beacons, message acks, the digipeater and the iGate rest. What the
-  user sends from the menu still goes out. UI frames still fill the station list and the messages.
-- The radio must be on the packet frequency (section 5.3) in FM to receive. A job waiting for a clear channel there
-  doesn't retune, and the receiver goes on decoding (`aprs_stays`): the station holding the channel may be the one the
+  user sends from the menu still goes out. UI frames still fill the messages.
+- A job waiting for a clear channel doesn't retune, and the receiver goes on decoding (`aprs_stays`): the station holding the channel may be the one the
   host is connected to.
 - The deframer takes frames from 15 bytes (two addresses and a control byte: SABM, UA, DISC, RR) in every build. Without
   the packet TNC such a frame counts in `aprs.rx_bad`.

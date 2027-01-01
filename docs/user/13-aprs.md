@@ -205,10 +205,18 @@ for both.
 A build with the packet TNC can also carry packet radio connections (1200 baud) for a program with its own AX.25, such as
 a mailbox or a terminal. In Tools > APRS:
 
-1. Set **Frequency** to the packet frequency, and select a 25 kHz FM channel on that frequency. The radio receives packets
-   only there.
+1. Select a 25 kHz FM channel on the packet frequency, or set it in the VFO. The radio sends and receives packets there.
+   **Frequency** on this page is only for APRS.
 2. Turn on **Packet TNC**. KISS on USB goes on with it.
 3. Connect the program to the radio's serial port as a KISS TNC (115200 baud).
+
+The APRS page shows the packet frequency below the APRS one. On a channel that can't send packets (DMR, receive only,
+outside the amateur bands) it says so, and the radio refuses the program's packets. On a repeater channel it sends on the
+repeater's input, as PTT does. Packets still waiting when you change the channel are dropped.
+
+While the program's packets go out, the status shows **AX25 PR TX**. Your own position from **Send position now** still
+goes out on the APRS frequency and shows **TX APRS**. Stations heard lists packet radio stations too, with **PR** after
+the callsign.
 
 The radio then sends whatever the program sends, under any callsign, so you are responsible for what goes on the air. Your
 own callsign must still be set in the radio, and it transmits only in amateur bands. PTT goes first. Automatic beacons,

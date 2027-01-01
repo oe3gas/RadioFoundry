@@ -130,6 +130,17 @@ static const char *aprs_body(void)
 			sb_chr(&b, '\n');
 			sb_str(&b, why);
 		}
+#if CONFIG_PACKET_TNC
+		if (v.packet) {		// the computer's frames go out on the channel in use, not on the frequency above
+			sb_chr(&b, '\n');
+			if (v.packet_block == APRS_NO_FREQ || v.packet_block == APRS_NOT_AMATEUR) {
+				sb_str(&b, TR(APRS_WHY_PACKET_CHANNEL, "Packet: pick an FM channel in a ham band."));
+			} else {
+				sb_str(&b, TR(APRS_BODY_PACKET_ON, "Packet on "));
+				sb_freq(&b, v.packet_hz);
+			}
+		}
+#endif
 		sb_chr(&b, '\n');
 	}
 	if (v.pos_valid) {
@@ -442,6 +453,9 @@ static void heard_item(uint16_t i, ui_item_t *it)
 	uint16_t deg;
 	sb_init(&b, it->label, sizeof it->label);
 	sb_str(&b, s.call);
+	if (s.packet) {
+		sb_str(&b, " PR");	// packet radio, not APRS
+	}
 	if (ui_svc_aprs_range(&s, &m, &deg)) {
 		// How far and which way ("12.3 km NE"): an alternate, so a narrow row drops it before the call (font.h)
 		sb_str(&b, TEXT_ALT_OPEN " ");
@@ -463,7 +477,7 @@ const ui_scr_def_t ui_aprs_heard_screen = {
 };
 
 #if CONFIG_APRS_RX
-enum { ST_MESSAGE, ST_RANGE, ST_HEARD, ST_PATH, ST_POS_AGE, ST_SPEED, ST_COURSE, ST_SYMBOL, ST_TEXT, ST_PACKETS, ST_COUNT };
+enum { ST_MESSAGE, ST_KIND, ST_RANGE, ST_HEARD, ST_PATH, ST_POS_AGE, ST_SPEED, ST_COURSE, ST_SYMBOL, ST_TEXT, ST_PACKETS, ST_COUNT };
 
 // Resolve the rows to show from one station copy in one pass. Each row draw looks the station up again, so no copy
 // of the engine's station table lives in the UI between draws.
@@ -472,7 +486,7 @@ static uint8_t station_rows(const aprs_station_t *s, uint8_t shown[ST_COUNT], ui
 	bool range = ui_svc_aprs_range(s, m, deg);
 	uint8_t n = 0;
 	for (uint8_t row = 0; row < ST_COUNT; row++) {
-		if ((row == ST_RANGE && !range) ||
+		if ((row == ST_KIND && !s->packet) || (row == ST_RANGE && !range) ||
 		    (row == ST_POS_AGE && (!s->has_pos || s->pos_ms == s->heard_ms)) ||
 		    (row == ST_SPEED && (!s->has_pos || s->speed_kn == 0xFFFFu)) ||
 		    (row == ST_COURSE && (!s->has_pos || s->course == 0xFFFFu)) ||
@@ -517,6 +531,7 @@ static void station_item(uint16_t i, ui_item_t *it)
 	uint16_t deg;
 	uint8_t n = station_rows(&s, shown, &m, &deg);
 	switch (i < n ? shown[i] : ST_COUNT) {
+	case ST_KIND: label = TR(APRS_VALUE_PACKET_RADIO, "Packet radio"); break;
 	case ST_RANGE:
 		label = TR(APRS_LABEL_DISTANCE, TEXT_ALT_OPEN "Distance" TEXT_ALT_NEXT "Dist"
 			TEXT_ALT_NEXT "" TEXT_ALT_CLOSE);

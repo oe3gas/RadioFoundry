@@ -1341,6 +1341,11 @@ static const flow_t flows[] = {
 	  "screen=home shows=TX_APRS shows=SENDING hides=144.390 hides=0:00 hides=left_of", 0, false },
 	{ "A APRS RF returns to the channel", "aprstx", "aprsend",
 	  "screen=home hides=TX_APRS hides=SENDING", 0, false },
+	{ "A packet radio's pill", "", "packettx", "screen=home shows=AX25_PR_TX hides=TX_APRS shows=SENDING", 0, false },
+	{ "A packet radio returns to the channel", "packettx", "aprsend", "screen=home hides=AX25_PR_TX", 0, false },
+	{ "A a packet radio station heard", "aprs:packet", "ok 6 8 up up up ok",
+	  "screen=aprs-heard shows=Q4WABC-15_PR hides=QJ4XYZ_PR", 7, false },
+	{ "A its page says so", "aprs:packet", "ok 6 8 up up up ok ok", "screen=aprs-station shows=Packet_radio", 8, false },
 	{ "A send position now", "", "ok 6 8 1", "aprs_sent=1 toast=Sending_position", 4, false },
 	{ "A send without a callsign", "aprs:nocall", "ok 6 8 1", "aprs_sent=0 toast=Set_your_callsign", 4, false },
 	{ "A beacons on", "", "ok 6 8 2", "aprs_auto=1 toast=Beacons_on", 4, false },
@@ -2907,6 +2912,17 @@ static int check_satellite_path_endpoint_colors(void)
 }
 #endif
 
+#if CONFIG_PACKET_TNC
+// The APRS page of a build with the packet TNC, which has a row more: these flows only (uiFlowTestPacket)
+static const flow_t packet_flows[] = {
+	{ "P packet off says nothing", "", "ok 6 8", "screen=aprs hides=Packet_on hides=Packet:", 3, false },
+	{ "P the packet channel", "aprs:packet", "ok 6 8", "screen=aprs shows=Packet_on_144.95", 3, false },
+	{ "P a channel that can't send packets", "aprs:packetdmr", "ok 6 8", "screen=aprs shows=Packet:_pick", 3, false },
+	{ "P a packet radio station heard", "aprs:packet", "ok 6 8 up up up up ok", "screen=aprs-heard shows=Q4WABC-15_PR",
+	  8, false },
+};
+#endif
+
 int main(void)
 {
 	if (check_name_is_id() != 0)
@@ -2924,6 +2940,14 @@ int main(void)
 		{ SIM_MAP_K, "K 240x320", "240x320" },
 		{ SIM_MAP_K, "K 320x240", "320x240" },
 	};
+#if CONFIG_PACKET_TNC
+	for (size_t r = 0; r < sizeof runs / sizeof runs[0]; r++) {
+		for (size_t i = 0; i < sizeof packet_flows / sizeof packet_flows[0]; i++)
+			run_flow(&packet_flows[i], sim_geom_find(runs[r].geom), runs[r].map, runs[r].name);
+	}
+	printf("# %d packet flows run, %s\n", flows_run, fails ? "FAILED" : "PASSED");
+	return fails != 0;
+#endif
 	for (size_t r = 0; r < sizeof runs / sizeof runs[0]; r++) {
 		const sim_geom_t *g = sim_geom_find(runs[r].geom);
 		for (size_t i = 0; i < sizeof flows / sizeof flows[0]; i++)

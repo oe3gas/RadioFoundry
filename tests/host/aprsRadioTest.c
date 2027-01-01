@@ -2883,15 +2883,8 @@ static void test_packet_tnc(void)
 	hw.noise_on_aprs = 120;
 	CHECK(wait_start(starts + 1, 6000));
 	wait_idle();
-	// Not on an amateur frequency, not without a callsign
+	// Not without a callsign
 	aprs_get_cfg(&c);
-	c.region = APRS_REGION_CUSTOM;
-	c.freq_hz = 155000000u;
-	aprs_set_cfg(&c, now);
-	run(100);
-	CHECK(!aprs_host_frame(f, n, now));
-	c.region = APRS_REGION_NA;
-	aprs_set_cfg(&c, now);
 	aprs_set_test_call("");
 	run(100);
 	CHECK(!aprs_host_frame(f, n, now));
@@ -2902,6 +2895,167 @@ static void test_packet_tnc(void)
 	run(100);
 	CHECK(!aprs_packet_on() && !aprs_host_frame(f, n, now));
 	fake_afsk = was;
+}
+
+static void pk_setup(void)
+{
+	aprs_cfg_t c;
+	zone.count = 2;
+	zone.channels[1] = 2;
+	radio_sm_init(&sm, now);
+	aprs_set_test_call("Q1TST");
+	aprs_get_cfg(&c);
+	c.kiss = c.packet = c.rx_on = true;
+	aprs_set_cfg(&c, now);
+	run(100);
+}
+
+// The computer's frames use the selected channel, our own position the APRS frequency
+static void test_packet_channel(void)
+{
+	static const uint8_t rr[] = { 0x11 };
+	enum { PR_HZ = 144950000, PR_IN_HZ = 144350000 };
+	uint8_t f[AX25_FRAME_MAX], got[8][AX25_FRAME_MAX];
+	size_t len[8];
+	aprs_view_t v;
+	size_t n = pk_build(f, "Q1TST", "Q0TEST", rr, 1, 0);
+	hal_afsk_t rx = { .tx_start = a_tx_start, .tx_busy = a_tx_busy, .tx_stop = a_tx_stop, .rx_start = pk_start,
+			  .rx_stop = pk_stop, .rx_frame = pk_frame };
+	hal_afsk_t was = fake_afsk;
+	reset();
+	fake_afsk = rx;
+	chan.rx_hz = chan.tx_hz = PR_HZ;
+	pk_setup();
+	CHECK(pk_running && hw.rx_hz == PR_HZ);
+	aprs_get_view(&v);
+	CHECK(v.packet && v.packet_block == APRS_OK && v.packet_hz == PR_HZ && v.freq_hz == APRS_HZ);
+	retune_while_aprs = 0;
+	CHECK(aprs_host_frame(f, n, now) && wait_start(1, 8000));
+	CHECK(hw.tx_hz == PR_HZ && sm.view.aprs_tx && sm.view.packet_tx);
+	wait_idle();
+	run(100);
+	CHECK(!sm.view.packet_tx && hw.rx_hz == PR_HZ && pk_running);
+	// Our position and a frame of the computer's wait together: two transmissions, each on its own frequency
+	fixed_position(490583333, -720291667);
+	run(100);
+	CHECK(aprs_send_now());
+	run(RADIO_POLL_MS);
+	CHECK(aprs_host_frame(f, n, now) && wait_start(2, 8000));
+	CHECK(hw.tx_hz == APRS_HZ && sm.view.aprs_tx && !sm.view.packet_tx);
+	CHECK(pk_sent(got, len, 8) == 1 && len[0] != n);
+	wait_idle();
+	CHECK(wait_start(3, 8000) && hw.tx_hz == PR_HZ && sm.view.packet_tx);
+	CHECK(pk_sent(got, len, 8) == 1 && len[0] == n && memcmp(got[0], f, n) == 0);
+	wait_idle();
+	// The APRS frequency doesn't matter to packets
+	aprs_cfg_t c;
+	aprs_get_cfg(&c);
+	c.region = APRS_REGION_CUSTOM;
+	c.freq_hz = 155000000u;
+	aprs_set_cfg(&c, now);
+	run(100);
+	CHECK(aprs_host_frame(f, n, now) && wait_start(4, 8000) && hw.tx_hz == PR_HZ);
+	wait_idle();
+	// Another channel: a frame still waiting for the one before is dropped, the receiver and the next frames follow
+	CHECK(aprs_host_frame(f, n, now));
+	req(RREQ_CH_STEP, 1);
+	run(8000);
+	CHECK(hw.starts == 4 && hw.rx_hz == CH2_HZ && pk_running);
+	CHECK(aprs_host_frame(f, n, now) && wait_start(5, 8000) && hw.tx_hz == CH2_HZ);
+	wait_idle();
+	// A repeater's channel: sent on its input, as PTT would, after listening on its output
+	reset();
+	chan.rx_hz = PR_HZ;
+	chan.tx_hz = PR_IN_HZ;
+	pk_setup();
+	CHECK(aprs_host_frame(f, n, now) && wait_start(1, 8000) && hw.tx_hz == PR_IN_HZ);
+	wait_idle();
+	CHECK(hw.rx_hz == PR_HZ);
+	// Receive only, and outside the amateur bands: refused, and nothing goes out on the APRS frequency instead
+	for (int i = 0; i < 2; i++) {
+		reset();
+		chan.rx_hz = chan.tx_hz = i == 0 ? PR_HZ : 155000000u;
+		chan.rx_only = i == 0;
+		pk_setup();
+		CHECK(pk_running && !aprs_host_frame(f, n, now));
+		aprs_get_view(&v);
+		CHECK(v.packet_block == (i == 0 ? APRS_NO_FREQ : APRS_NOT_AMATEUR));
+		run(5000);
+		CHECK(hw.starts == 0);
+	}
+	// A frame waiting when the channel can't send any more is dropped, not kept for the next channel
+	reset();
+	chan.rx_hz = chan.tx_hz = PR_HZ;
+	chan2 = chan;
+	chan2.rx_only = true;
+	pk_setup();
+	CHECK(aprs_host_frame(f, n, now));
+	req(RREQ_CH_STEP, 1);
+	run(100);
+	req(RREQ_CH_STEP, -1);
+	run(8000);
+	CHECK(hw.starts == 0);
+	// The same when the packet TNC goes off
+	CHECK(aprs_host_frame(f, n, now));
+	aprs_get_cfg(&c);
+	c.packet = false;
+	aprs_set_cfg(&c, now);
+	run(8000);
+	CHECK(hw.starts == 0);
+#if CONFIG_DUAL_WATCH
+	// Dual watch: the selected channel's, whichever one the receiver is on when the frame comes
+	reset();
+	chan.rx_hz = chan.tx_hz = PR_HZ;
+	pk_setup();
+	radio_req_t watch = { RREQ_SCAN, RSCAN_DUAL, 1 };
+	radio_sm_request(&sm, &watch, now);
+	for (int i = 0; i < 100 && sm.dual_at == sm.dual_sel; i++) {
+		run(RADIO_POLL_MS);
+	}
+	CHECK(sm.dual_at != sm.dual_sel);
+	CHECK(aprs_host_frame(f, n, now) && wait_start(1, 20000));
+	CHECK(hw.tx_hz == PR_HZ);
+	wait_idle();
+	req(RREQ_SCAN, RSCAN_STOP);
+#endif
+	fake_afsk = was;
+}
+
+// Packet radio stations are in Stations heard too, marked; what one sent by APRS stays
+static void test_packet_heard(void)
+{
+	static const uint8_t sabm[] = { 0x3F }, netrom[] = { 0x03, 0xCF };
+	uint8_t f[AX25_FRAME_MAX];
+	aprs_station_t s;
+	reset();
+	pk_setup();
+	size_t n = pk_build(f, "Q9ABC-3", "Q0TEST", sabm, 1, 0);
+	aprs_rx_frame(f, n, now);
+	CHECK(aprs_station_count() == 1 && aprs_station_find("Q9ABC-3", &s));
+	CHECK(s.packet && s.direct && s.count == 1 && !s.has_pos);
+	n = pk_build(f, "Q9ABC-4", "Q0TEST", netrom, 2, 20);
+	aprs_rx_frame(f, n, now);
+	CHECK(aprs_station_count() == 2 && aprs_station_find("Q9ABC-4", &s) && s.packet);
+	rx_line("Q9ABC-5>CQ:Mailbox of the club");
+	CHECK(aprs_station_find("Q9ABC-5", &s) && s.packet);
+	// Our own frame, digipeated back: not a station heard
+	n = pk_build(f, "Q1TST-7", "Q0TEST", sabm, 1, 0);
+	aprs_rx_frame(f, n, now);
+	CHECK(aprs_station_count() == 3);
+	// APRS and packet from one station: one entry, its position kept
+	rx_line("Q9ABC-3>APRS:!4903.50N/07201.75W[here");
+	CHECK(aprs_station_find("Q9ABC-3", &s) && !s.packet && s.has_pos && s.count == 2);
+	n = pk_build(f, "Q9ABC-3", "Q0TEST", sabm, 1, 0);
+	aprs_rx_frame(f, n, now);
+	CHECK(aprs_station_count() == 3 && aprs_station_find("Q9ABC-3", &s) && s.packet && s.has_pos && s.count == 3);
+	// Off: nothing of a connection is listed
+	aprs_cfg_t c;
+	aprs_get_cfg(&c);
+	c.packet = false;
+	aprs_set_cfg(&c, now);
+	n = pk_build(f, "Q9ABC-6", "Q0TEST", sabm, 1, 0);
+	aprs_rx_frame(f, n, now);
+	CHECK(aprs_station_count() == 3);
 }
 #endif
 
@@ -2930,6 +3084,8 @@ int main(void)
 	test_kiss_shared_decoder();
 #if CONFIG_PACKET_TNC
 	test_packet_tnc();
+	test_packet_channel();
+	test_packet_heard();
 #endif
 	test_queue_pool();
 	test_messages();

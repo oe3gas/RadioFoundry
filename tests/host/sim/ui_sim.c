@@ -11,6 +11,7 @@
 //   ptt / ptt:<ms>      PTT pressed for 1 s / ms (counted); pttdown ... pttup holds it
 //   mondown ... monup   the monitor key held (FM: the squelch held open)
 //   datatx / dataend    DMR data goes out without PTT (ARS, SMS, IP): the view says TX; it ends
+//   packettx            the packet TNC keys the transmitter (aprsend ends it)
 //   aprstx / aprsend    an APRS RF beacon keys the transmitter / returns to the selected channel
 //   dtmf:<digits>       during TX: the radio core has sent these DTMF digits (the TX screen's DTMF line)
 //   wait:<ms>           time passes
@@ -551,6 +552,8 @@ static struct {
 	uint32_t message_ms;
 	bool evicted;
 	bool no_speed, no_course, zero_motion, no_station_pos, same_age, empty_text, long_text;
+	bool packet, packet_dmr;	// "aprs:packet": the packet TNC on, a packet radio station heard; "aprs:packetdmr": on a
+				// channel that can't send packets
 	bool reordered;		// a packet moves the second station to the front
 	bool no_pos;		// "aprs:nopos": no position of our own (no GPS fix, no fixed position)
 	aprs_cfg_t cfg;
@@ -581,6 +584,11 @@ bool ui_svc_aprs_view(aprs_view_t *v)
 	v->next_s = aprs_sim.cfg.tx_on ? 245 : 0xFFFFu;
 	v->rf_sent = aprs_sim.sent;
 	v->stations = 2;
+#if CONFIG_PACKET_TNC
+	v->packet = aprs_sim.cfg.packet && aprs_sim.cfg.kiss;
+	v->packet_block = aprs_sim.packet_dmr ? APRS_NO_FREQ : APRS_OK;
+	v->packet_hz = aprs_sim.packet_dmr ? 0 : 144950000;
+#endif
 	v->messages = aprs_sim.message ? 1 : 0;
 	v->unread = aprs_sim.message && !aprs_sim.message_read ? 1 : 0;
 	return true;
@@ -605,6 +613,7 @@ bool ui_svc_aprs_station(uint8_t i, aprs_station_t *out)
 	strcpy(out->call, calls[i]);
 	out->heard_ms = now_ms > 60000u * (i + 1u) ? now_ms - 60000u * (i + 1u) : 0;
 	out->direct = i == 0;
+	out->packet = aprs_sim.packet && i == 0;
 	out->has_pos = i == 0 && !aprs_sim.no_station_pos;
 	out->lat = 338000000;	// 14.5 km NE of our fixed position (ui_svc_aprs_view)
 	out->lon = -840000000;
@@ -3597,10 +3606,11 @@ static bool run_token(char *t, char *err, size_t len)
 		advance(1500);
 		return true;
 	}
-	if (strcmp(t, "aprstx") == 0 || strcmp(t, "aprsend") == 0) {
-		bool on = strcmp(t, "aprstx") == 0;
+	if (strcmp(t, "aprstx") == 0 || strcmp(t, "packettx") == 0 || strcmp(t, "aprsend") == 0) {
+		bool on = strcmp(t, "aprsend") != 0;
 		view.state = on ? RS_TX : RS_IDLE;
 		view.aprs_tx = on;
+		view.packet_tx = strcmp(t, "packettx") == 0;
 		changed();
 		advance(200);
 		return true;
@@ -4215,6 +4225,10 @@ static bool run_token(char *t, char *err, size_t len)
 		aprs_sim.same_age = strcmp(arg, "sameage") == 0;
 		aprs_sim.empty_text = strcmp(arg, "emptytext") == 0;
 		aprs_sim.long_text = strcmp(arg, "longtext") == 0;
+		aprs_sim.packet = strncmp(arg, "packet", 6) == 0;
+		aprs_sim.packet_dmr = strcmp(arg, "packetdmr") == 0;
+		if (aprs_sim.packet)
+			aprs_sim.cfg.packet = aprs_sim.cfg.kiss = true;
 		if (strcmp(arg, "heard") == 0) {
 			ui_push(SCR_APRS_HEARD, 0);
 			advance(200);

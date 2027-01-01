@@ -531,6 +531,63 @@ only what is heard on the APRS frequency (`answers`, `aprs_packet_rests`).
 
 Not tried on the radio. Host tests: `aprsRadioTestFirst`, `uiFlowTestFirst`.
 
+### 9.5 Mailbox client
+
+`CONFIG_PACKET_TBC` (off by default, on in the `packet` variant; needs the packet terminal) shows the mail, bulletins and
+chat of a TinyBox mailbox as pages of their own, in place of the terminal's text. It speaks the protocol TB1 of that
+mailbox's clients, written from the mailbox's published description:
+
+- `core/packet/tbc.c`: the client. No RTOS call, no radio and no clock: `packet.c` gives it the received characters and
+  the time, and takes its lines. Everything below is plain text on the channel.
+- `core/packet/packet_key.c`: the radio's key, with `core/support/ed25519.c` and `core/support/sha512.c`.
+- `core/ui/ui_tbc.c`: the pages.
+
+**Login.** Once connected the client sends `//TB? CLIENT`. A mailbox that answers `//TB BOX` gets `//CLIENT TB1` with what
+the client can do, sends a random value with `//AUTH?`, and gets it back signed. A station that gives no answer within 30
+seconds is no TinyBox, and its connection goes on in the terminal. The mailbox holds back a key it doesn't know
+(`//AUTHWAIT`) until its operator releases it; the page then shows the key's fingerprint, which the operator sees too.
+
+**The key** is an Ed25519 key. It only proves who sends: nothing is encrypted. The radio makes it when the build runs for
+the first time, from at least 8,192 samples of receive audio. Audio that hardly moves (a muted receiver, a stuck
+converter) doesn't count. The key is used only after it is stored in the settings area (key 0x1F10), since an operator
+would have to release another one. It is stored as it is, so a codeplug backup contains it. The `dev=` mark sent along
+differs between radios that hold the same key. Mail sent and mail deleted are signed one by one, with a counter.
+
+**What goes over the air.** A sync first sends the outbox, then asks with `//SYNC` for what changed since the last one, and
+says in the same line which mails were read or deleted. Texts up to 800 bytes in all come along; longer ones are fetched
+when they are opened. A line is asked for again only while the exchange gets somewhere, so an odd answer can't keep the
+radio sending. Without any answer for 2 minutes the request is given up. Nothing is sent without a connection, which only
+the user starts.
+
+| Kept | At most |
+|---|---|
+| Mails and bulletins, with 47 characters of the subject | 48, the oldest make room |
+| Their texts | 8,192 characters in all, 4,000 of one mail |
+| Outbox | 4 mails of 480 characters |
+| Chat | 24 lines of 160 characters, one board at a time |
+
+All of this is in RAM: it stays over connections, and switching the radio off clears it, the outbox too. The mailbox still
+has the mail.
+
+| Screen | Name | Keys |
+|---|---|---|
+| Start page (Packet radio, or CONTEXT on Home) | `tbc` | a digit its tile, `0` the overview of 9.3 |
+| Connecting, login and sync | `tbc-sync` | OK goes to the mail, or stops or asks again |
+| Inbox, sent mail, outbox | `tbc-mail` | CONTEXT the next box, QUICK the mail's menu |
+| One mail or bulletin | `tbc-read` | OK replies, Left / Right the next mail, QUICK its menu |
+| A mail's menu, the chat's menu | `tbc-mail-menu`, `tbc-chat-menu` | a digit, on the page before too |
+| Write: addressee, phrases, check | `tbc-to`, `tbc-phrase`, `tbc-check` | digits pick; Left / Right changes the time or frequency of a phrase, CONTEXT its language |
+| Chat boards, the board, answer, reaction | `tbc-boards`, `tbc-chat`, `tbc-lines`, `tbc-react` | OK writes a line |
+| Stations in the board and heard | `tbc-stations` | OK writes a mail |
+| Bulletins | `tbc-rubrics`, `tbc-bulletins` | OK |
+
+A color display of at least 200 x 200 pixels shows tiles, rows of two lines and the chat as bubbles. Others show the same
+pages as lists. The phrases (`phrases[]` in `ui_tbc.c`) are in English and German, whatever the language of the menus,
+because they are for the other station. On the typing page, keys 2, 6, 7 and 8 also have the umlauts and sharp s, and
+Up / Down picks a frequent word.
+
+Host tests: `tbcTest`, `aprsRadioTestMailbox`, `uiFlowTestMailbox`.
+
 ## 10. UI
 
 Tools > APRS (`ui_aprs.c`): the body shows the callsign and frequency, why nothing can be sent (no callsign, no

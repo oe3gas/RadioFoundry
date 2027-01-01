@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
 ## title: Packet radio
-## summary: For 1200 baud packet radio, with a terminal on the radio itself and a TNC for a computer. FM voice stays.
+## summary: For 1200 baud packet radio: TinyBox mail and chat, a terminal on the radio, and a TNC for a computer. FM voice stays.
 ## Works in the VFO. Leaves out channels, contacts and digital voice modes other than DMR.
 ##
 ## A release variant (make VARIANT=packet). FM voice, scanning, APRS, the KISS TNC and the network link to a computer

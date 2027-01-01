@@ -313,6 +313,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `PACKET_TNC` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `PACKET_TERM` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ✕ | ○ |
 | `PACKET_FIRST` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ✕ | ○ |
+| `PACKET_TBC` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ✕ | ○ |
 | `APRS_IGATE` | ● | ○ | ● | ● | … | ○ | ● | ● | ○ | ● | ● |
 | `GPS_SKY` | ● | ● | ✕ | ● | ● | ● | ● | ● | ● | ✕ | ✕ |
 | `SATELLITE_TLE` | ● | ● | ● | ● | ● | ● | ● | ● | ○ | ✕ | ● |
@@ -400,6 +401,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | Packet TNC: the KISS TNC carries every AX.25 frame, for connections run by a computer | `PACKET_TNC` | — | — | Needs APRS receive. On by default on the DM-32UV only, where it takes 876 B of flash and 1,368 B of RAM. Not tried on air yet ([aprs](spec/aprs.md) 9.2) |
 | Packet terminal: connections to mailboxes, nodes and stations without a computer, and a monitor | `PACKET_TERM` | — | — | Needs the packet TNC. In the `packet` variant only ([build-config](build-config.md#variants)). About 11 KB of flash and 10 KB of RAM. Not tried on the radio yet ([aprs](spec/aprs.md) 9.3) |
 | Packet radio first: VFO only, Packet radio and APRS in the main menu, the packet TNC always on | `PACKET_FIRST` | — | — | Needs the packet terminal. In the `packet` variant only. Saves flash: the channel, zone and contact editors are off with it. Not tried on the radio yet ([aprs](spec/aprs.md) 9.4) |
+| Mailbox client: mail, bulletins and chat of a TinyBox mailbox, login by key | `PACKET_TBC` | — | — | Needs the packet terminal. In the `packet` variant only. About 42 KB of flash and 27 KB of RAM. Not tried on the radio yet ([aprs](spec/aprs.md) 9.5) |
 | APRS iGate rules (with tools/aprs_gate.py) | `APRS_IGATE` | 1,420* | — | Needs APRS receive. DM-1701: off by default |
 
 ## Host link and USB

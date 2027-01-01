@@ -384,6 +384,11 @@ source = ["core/packet/ax25_link.c", "core/packet/packet.c", "core/ui/ui_packet.
 switch = "PACKET_FIRST"
 spec = "docs/spec/aprs.md"
 
+[feature.packet_tbc]
+switch = "PACKET_TBC"
+spec = "docs/spec/aprs.md"
+source = ["core/packet/tbc.c", "core/packet/packet_key.c", "core/ui/ui_tbc.c"]
+
 [feature.aprs_igate]
 switch = "APRS_IGATE"
 spec = "docs/spec/aprs.md"

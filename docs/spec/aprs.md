@@ -472,13 +472,27 @@ Untested on the air.
 ### 9.3 Packet terminal
 
 `CONFIG_PACKET_TERM` (off by default, on in the `packet` variant; needs the packet TNC) lets the radio make an AX.25
-connection itself: to a mailbox, a node or a station, without a computer. Two parts, both free of RTOS calls:
+connection itself, to a mailbox, a node or a station, and take one, without a computer. Two parts, both free of RTOS calls:
 
 - `core/packet/ax25_link.c`: one connection, AX.25 v2.0 / 2.2 with modulo 8 numbers, from the public AX.25 v2.2
-  document. It calls only; while it isn't connected, a SABM, DISC or I frame to the radio gets no answer, so a station on
-  the computer with the same callsign isn't disturbed. Up to 2 digipeaters.
+  document. It calls, over up to 2 digipeaters, and takes calls (below).
 - `core/packet/packet.c`: the text of the connection (the last 6,144 characters), the 4 stations connected to last
   (kept in the settings area, key 0x1F00), and the last 24 frames on the channel, the computer's too.
+
+**Calls to the radio.** A SABM to the radio's address is answered with UA, whatever page is open, as long as the packet TNC
+is on and its channel can carry packets. Frames go back over the digipeaters they came by. There is one connection at a
+time: another caller gets DM (busy). So does a poll or DISC of a connection the radio doesn't know, for example from
+before it was switched off. A SABME (modulo 128) is answered with FRMR, and the caller goes on with SABM.
+
+A computer on the packet TNC that uses the same address comes first: for 10 minutes after its last frame from that
+address the radio doesn't answer calls, and when both took the same one, the radio leaves it to the computer without
+another frame. A computer that only listens isn't known to the radio, so the two would answer its first call together.
+
+The terminal opens by itself when the home screen, the overview, the monitor or the mailbox client's start page is
+showing. Any other page stays, and the status line shows who connected and then each line the caller writes. The message
+tone sounds with both. A caller isn't added to the stations connected to. Its program's first line `//TB? CLIENT ...`,
+by which TinyBox clients recognize each other, is left out of the text and not answered, so the caller's side is a plain
+terminal too.
 
 Its frames go through the packet TNC's queue as a kind of their own, under 9.2's rules for the channel, carrier sense and
 PTT, and never share a transmission with the computer's. The radio's address is its callsign with the APRS SSID. A
@@ -568,8 +582,8 @@ differs between radios that hold the same key. Mail sent and mail deleted are si
 **What goes over the air.** A sync first sends the outbox, then asks with `//SYNC` for what changed since the last one, and
 says in the same line which mails were read or deleted. Texts up to 800 bytes in all come along; longer ones are fetched
 when they are opened. A line is asked for again only while the exchange gets somewhere, so an odd answer can't keep the
-radio sending. Without any answer for 2 minutes the request is given up. Nothing is sent without a connection, which only
-the user starts.
+radio sending. Without any answer for 2 minutes the request is given up. Nothing is sent without a connection that the
+user started. A station that calls the radio is never taken for a mailbox.
 
 | Kept | At most |
 |---|---|

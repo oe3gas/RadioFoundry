@@ -1651,6 +1651,11 @@ bool aprs_host_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 		if (!ok) {
 			aprs_s.v.host_dropped++;
 		}
+#if CONFIG_PACKET_TERM
+		if (ok) {
+			packet_host(frame, n, now_ms);
+		}
+#endif
 #if CONFIG_PACKET_FIRST
 		aprs_s.pk_host = aprs_s.pk_host || ok;
 		aprs_s.pk_host_ms = ok ? now_ms : aprs_s.pk_host_ms;

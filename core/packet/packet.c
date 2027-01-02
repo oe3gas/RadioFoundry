@@ -12,8 +12,17 @@
 #include "packet/tbc.h"
 #endif
 
+#define HOST_MS		600000u	// how long after its last frame from our address a computer still answers the calls to it
+
+#define PROBE_OFF	0xFEu	// another line
+#define PROBE_LINE	0xFFu	// such a line: left out to its end
+
 static struct {
 	ax25_link_t link;
+	bool called;			// the connection is a station's that called us
+	uint8_t probe;			// characters of its program's line held back, or one of the two below
+	bool host;			// a computer uses our address, since host_ms
+	uint32_t host_ms;
 	uint32_t serial;
 	uint8_t last;
 	bool ended;
@@ -66,6 +75,27 @@ static char latin(uint32_t c)
 // A received character: the mailbox client takes what is its own (tbc.h), the terminal the rest
 static void take(char c)
 {
+	// A caller's program says what it is before its user writes ("//TB? CLIENT v=..."): not for the reader
+	static const char probe[] = "//TB?";
+	if (pk.called && pk.probe < PROBE_OFF) {
+		if (c == probe[pk.probe]) {
+			if (++pk.probe == sizeof(probe) - 1u) {
+				pk.probe = PROBE_LINE;
+			}
+			return;
+		}
+		for (uint8_t i = 0; i < pk.probe; i++) {	// it only began like one
+			put(probe[i]);
+		}
+		pk.probe = PROBE_OFF;
+	}
+	if (pk.called && pk.probe == PROBE_LINE) {
+		pk.probe = c == '\n' ? 0u : PROBE_LINE;
+		return;
+	}
+	if (c == '\n') {
+		pk.probe = 0;
+	}
 #if CONFIG_PACKET_TBC
 	if (tbc_char(c, aprs_s.now)) {
 		return;
@@ -185,11 +215,18 @@ static void link_event(ax25_link_event_t ev, void *ctx)
 		pk.up_ms = aprs_s.now;
 		pk.utf_left = 0;
 		pk.was_cr = false;
-		remember();
+		pk.probe = 0;
+		if (!pk.called) {	// callers would push the user's own stations out of that list
+			remember();
+		}
 #if CONFIG_PACKET_TBC
 		char me[AX25_CALL_LEN + 4];
 		ax25_addr_format(&aprs_s.me, false, me);
-		tbc_up(me, aprs_s.now);
+		if (pk.called) {
+			tbc_called(aprs_s.now);
+		} else {
+			tbc_up(me, aprs_s.now);
+		}
 #endif
 	} else if (ev != AX25_LINK_EV_RESET) {
 #if CONFIG_PACKET_TBC
@@ -258,7 +295,36 @@ void packet_rx(const uint8_t *frame, size_t n, uint32_t now_ms)
 {
 	pk.rx_frames++;
 	mon_add(frame, n, false, now_ms);
-	(void)ax25_link_frame(&pk.link, frame, n, now_ms);
+	if (ax25_link_frame(&pk.link, frame, n, now_ms) || !aprs_s.me_ok || !aprs_packet_on()) {
+		return;
+	}
+	// Somebody calls us. Not answered where no answer can go out, nor in a computer's place
+	if (aprs_s.pk_away || aprs_s.pk_block != APRS_OK || pk.host) {
+		return;
+	}
+	bool was = pk.called;
+	pk.called = pk.called || pk.link.state == AX25_LINK_OFF;	// for link_event
+	if (!ax25_link_answer(&pk.link, &aprs_s.me, frame, n, true, now_ms)) {
+		pk.called = was;
+	}
+}
+
+void packet_host(const uint8_t *frame, size_t n, uint32_t now_ms)
+{
+	ax25_frame_t f;
+	if (ax25_control_at(frame, n) == 0) {
+		return;
+	}
+	(void)ax25_decode(frame, n, &f);
+	if (!aprs_s.me_ok || !ax25_addr_equal(&f.src, &aprs_s.me)) {
+		return;
+	}
+	pk.host = true;
+	pk.host_ms = now_ms;
+	if (pk.called && pk.link.state != AX25_LINK_OFF && ax25_addr_equal(&f.dst, &pk.link.peer)) {
+		// Both of us took the call. The computer keeps it
+		ax25_link_drop(&pk.link);
+	}
 }
 
 void packet_tx(const uint8_t *frame, size_t n, uint32_t now_ms)
@@ -275,6 +341,9 @@ bool packet_busy(void)
 void packet_tick(uint8_t waiting, uint32_t now_ms)
 {
 	uint8_t state = pk.link.state, left = pk.link.nseg;
+	if (now_ms - pk.host_ms >= HOST_MS) {
+		pk.host = false;	// not compared again 49.7 days later
+	}
 	if (!aprs_packet_on()) {	// turned off: nothing would reach the other station any more
 		ax25_link_disconnect(&pk.link, now_ms);
 		ax25_link_disconnect(&pk.link, now_ms);
@@ -301,6 +370,7 @@ void packet_get_view(packet_view_t *v)
 	if (pk.link.peer.call[0] != '\0') {
 		ax25_addr_format(&pk.link.peer, false, v->peer);
 	}
+	v->called = pk.called;
 	v->up_ms = pk.up_ms;
 	v->waiting = pk.link.nseg;
 	v->retries = pk.link.retries;
@@ -353,6 +423,8 @@ packet_result_t packet_connect(const char *path, uint32_t now_ms)
 		memcpy(pk.path, clean, sizeof(clean));
 		if (!ax25_link_connect(&pk.link, &aprs_s.me, &a[0], &a[1], (uint8_t)(n - 1u), now_ms)) {
 			r = PACKET_IN_USE;
+		} else {
+			pk.called = false;
 		}
 		pk.serial++;
 	}

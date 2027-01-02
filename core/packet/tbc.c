@@ -54,6 +54,7 @@ static struct {
 	uint32_t box_time, box_ms;
 	// This connection
 	uint8_t state;
+	bool called;			// the station called us: no mailbox to log in to, whatever it says
 	char why[24];
 	uint32_t up_ms, heard_ms;
 	bool greeted, can_cmd;
@@ -1458,7 +1459,7 @@ bool tbc_char(char c, uint32_t now_ms)
 	tb.now = now_ms;
 	tb.heard_ms = now_ms;
 	bool ours = tb.state == TBC_READY;
-	if (tb.state == TBC_OFF) {
+	if (tb.state == TBC_OFF || tb.called) {
 		return false;
 	}
 	tb.sync_bytes += tb.want_sync ? 1u : 0u;
@@ -1530,6 +1531,7 @@ static void end_session(void)
 		tb.sync = TBC_SYNC_FAILED;
 	}
 	tb.state = TBC_OFF;
+	tb.called = false;
 	tb.rq = RQ_NONE;
 	tb.sig_kind = SIG_NONE;
 	tb.login_due = tb.greeted = false;
@@ -1558,6 +1560,15 @@ void tbc_up(const char *me, uint32_t now_ms)
 	tb.why[0] = '\0';
 	tb.state = TBC_PROBING;
 	(void)put_line("//TB? CLIENT v=" TBC_VERSION);
+}
+
+void tbc_called(uint32_t now_ms)
+{
+	end_session();
+	tb.now = tb.heard_ms = now_ms;
+	tb.why[0] = '\0';
+	tb.called = true;
+	tb.state = TBC_OTHER;
 }
 
 void tbc_down(uint32_t now_ms)

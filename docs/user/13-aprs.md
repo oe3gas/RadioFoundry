@@ -280,6 +280,10 @@ It works in the VFO only: type the packet frequency on the home screen, and set 
 To write mail, choose **Write mail to...** and type the callsign. The mailbox asks for a subject: press OK and type it, then
 the text line by line, then choose **End the mail**.
 
+Other stations can also connect to the radio, under your callsign with its SSID. You hear the message tone and the terminal
+opens, or the status line shows the callsign if you are on another page. Press **OK** to write a line; **0** disconnects.
+The radio takes one connection at a time. It must be on the packet channel, but no page has to be open.
+
 The commands are those of common mailboxes such as TinyBox, FBB or JNOS. Not every station knows all of them.
 
 The packet TNC is always on in this build. You can talk on the channel as usual: packets wait while you hold PTT or someone is

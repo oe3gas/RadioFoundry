@@ -781,6 +781,7 @@ uint8_t ui_svc_packet_connect(const char *path)
 	memset(pkt_sim.v.peer, 0, sizeof pkt_sim.v.peer);
 	memcpy(pkt_sim.v.peer, path, n);
 	pkt_sim.v.state = AX25_LINK_CONNECTING;
+	pkt_sim.v.called = false;
 	pkt_sim.v.serial++;
 	return PACKET_OK;
 }
@@ -4422,6 +4423,15 @@ static bool run_token(char *t, char *err, size_t len)
 		} else if (strcmp(t, "packetsay") == 0) {
 			box_chat("Q1ABC: @Q0SIM are you coming on Friday?");
 #endif
+		} else if (strcmp(t, "packetcall") == 0) {	// a station calls us
+			memcpy(pkt_sim.v.peer, "Q3XYZ-8", 8);
+			pkt_sim.v.called = true;
+			pkt_event(AX25_LINK_EV_UP);
+#if CONFIG_PACKET_TBC
+			tbc_called(now_ms);
+#endif
+		} else if (strcmp(t, "packethello") == 0) {	// ... and writes
+			pkt_say("Hello from the hill\n");
 		} else if (strcmp(t, "packetno") == 0) {
 			pkt_event(AX25_LINK_EV_NO_ANSWER);
 		} else if (strcmp(t, "packetmail") == 0) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // The packet terminal (docs/spec/aprs.md 9.3, CONFIG_PACKET_TERM): a connection the radio makes itself to a mailbox,
-// node or station, the text of it, the stations connected to before, and a monitor of every frame on the channel, a
+// node or station or takes from one that calls it, the text of it, the stations connected to before, and a monitor of every frame on the channel, a
 // computer's too. The frames come from and go to the packet TNC (core/aprs); the state is under its lock. What is said
 // to the other station is the UI's (ui_packet.c): nothing here knows a mailbox's commands.
 #ifndef RFOUNDRY_PACKET_H
@@ -33,6 +33,7 @@ typedef struct {
 	uint8_t last;			// ax25_link_event_t of the last end
 	bool ended;			// ... there was one since power-up
 	char peer[AX25_CALL_LEN + 4];	// connected to, or last
+	bool called;			// the other station called us
 	uint32_t up_ms;			// since when
 	uint8_t waiting;		// frames of ours the other station hasn't acknowledged
 	uint32_t retries;
@@ -73,6 +74,8 @@ void packet_init(void);
 bool packet_busy(void);		// a connection, or one being made or ended
 void packet_rx(const uint8_t *frame, size_t n, uint32_t now_ms);	// a received frame with a valid address field
 void packet_tx(const uint8_t *frame, size_t n, uint32_t now_ms);	// a frame that went out
+// A computer on the packet TNC sends this frame: with our address on it, calls to that address are its to answer
+void packet_host(const uint8_t *frame, size_t n, uint32_t now_ms);
 // waiting: frames of packet_queue's still in the queue or on the air
 void packet_tick(uint8_t waiting, uint32_t now_ms);
 

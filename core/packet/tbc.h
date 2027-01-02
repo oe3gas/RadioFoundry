@@ -147,6 +147,7 @@ void tbc_init(const tbc_ops_t *ops);
 // Our key: the public one and the device's mark. Kept over connections
 void tbc_identity(const uint8_t pub[TBC_KEY_LEN], const uint8_t device[4]);
 void tbc_up(const char *me, uint32_t now_ms);	// connected, me: our callsign, its SSID is left out
+void tbc_called(uint32_t now_ms);		// connected by a station that called us: a talk in the terminal
 void tbc_down(uint32_t now_ms);
 // A received character (Latin-1, '\n' ends a line). True: it was ours, the terminal gets what it needs by ops->text
 bool tbc_char(char c, uint32_t now_ms);

@@ -3138,12 +3138,19 @@ static void test_packet_terminal(void)
 	CHECK(packet_connect("", now) == PACKET_BAD_CALL && packet_connect("Q9BOX-16", now) == PACKET_BAD_CALL);
 	CHECK(packet_connect("Q1TST-5", now) == PACKET_BAD_CALL);	// ourselves
 	CHECK(!packet_send("L", now));
-	// Silent while it isn't connected: that SSID may be a computer's
-	box_sends(0x3F, NULL);
-	CHECK(next_sent(3000) == -1);
+	// Silent while a computer uses our address: the call is its to answer
+	{
+		uint8_t h[AX25_FRAME_MAX], c0 = 0x3F;
+		uint16_t hn = (uint16_t)pk_build(h, "Q1TST-5", "Q9BOX-9", &c0, 1, 0);
+		CHECK(aprs_host_frame(h, hn, now) && next_sent(6000) == 0x3F);
+		box_sends(0x3F, NULL);
+		CHECK(next_sent(3000) == -1);
+		now += 600000u;
+		run(100);
+	}
 	packet_get_view(&v);
-	CHECK(v.rx_frames == 1 && v.monitored == 1 && packet_monitor(0, &m) && !m.tx && strcmp(m.from, "Q9BOX-8") == 0 &&
-	      strcmp(m.to, "Q1TST-5") == 0 && m.control == 0x3F && !packet_monitor(1, &m));
+	CHECK(v.rx_frames == 1 && v.monitored == 2 && packet_monitor(0, &m) && !m.tx && strcmp(m.from, "Q9BOX-8") == 0 &&
+	      strcmp(m.to, "Q1TST-5") == 0 && m.control == 0x3F && !packet_monitor(2, &m));
 	// Connect: on the channel's frequency, from our callsign with its SSID
 	CHECK(packet_connect("q9box-8", now) == PACKET_OK && packet_connect("Q9BOX-8", now) == PACKET_IN_USE);
 	CHECK(next_sent(6000) == 0x3F && hw.tx_hz == PR_HZ);
@@ -3202,6 +3209,36 @@ static void test_packet_terminal(void)
 	CHECK(v.text_end - v.text_start == PACKET_TEXT_MAX && packet_text(v.text_end - 2, last, 2) == 2 && last[0] == 'z' &&
 	      last[1] == '\n' && packet_text(v.text_start - 1, last, 2) == 0);
 	CHECK(v.monitored == PACKET_MONITOR);
+	// A station calls us: taken without a key press, its program's first line left out, not in the list of our stations
+	packet_disconnect(now);
+	CHECK(next_sent(20000) != -1);
+	box_sends(0x73, NULL);
+	run(2000);
+	uint8_t peers = packet_peers();
+	pk_rx_len = (uint16_t)pk_build(pk_rx, "Q3XYZ-8", "Q1TST-5", (const uint8_t[]){ 0x3F }, 1, 0);
+	run(50);
+	CHECK(next_sent(6000) == 0x73);
+	packet_get_view(&v);
+	CHECK(v.state == AX25_LINK_UP && v.called && strcmp(v.peer, "Q3XYZ-8") == 0 && packet_peers() == peers);
+	uint32_t at = v.text_end;
+	static const char said[] = "//TB? CLIENT v=2026.12.31 caps=PROF,HEARD\r/ex //TB?\r//x\rHi\r";
+	uint8_t i0[2] = { 0x00, 0xF0 };
+	pk_rx_len = (uint16_t)pk_build(pk_rx, "Q3XYZ-8", "Q1TST-5", i0, 2, sizeof(said) - 1u);
+	memcpy(pk_rx + pk_rx_len - (sizeof(said) - 1u), said, sizeof(said) - 1u);
+	run(50);
+	char heard[40];
+	size_t hl = packet_text(at, heard, sizeof(heard) - 1u);
+	heard[hl] = '\0';
+	CHECK(strcmp(heard, "/ex //TB?\n//x\nHi\n") == 0);
+	CHECK(next_sent(6000) == 0x21 && packet_send("Hi OM", now) && next_sent(6000) == 0x20);
+	// The computer answered the same call: ours ends without a word
+	{
+		uint8_t h[AX25_FRAME_MAX], c0 = 0x73;
+		uint16_t hn = (uint16_t)pk_build(h, "Q1TST-5", "Q3XYZ-8", &c0, 1, 0);
+		CHECK(aprs_host_frame(h, hn, now) && next_sent(6000) == 0x73 && next_sent(20000) == -1);
+	}
+	packet_get_view(&v);
+	CHECK(v.state == AX25_LINK_OFF);
 	fake_afsk = was;
 }
 
@@ -3278,6 +3315,15 @@ static void test_packet_mailbox(void)
 	box_sends(0x73, NULL);
 	tbc_view(&v);
 	CHECK(v.state == TBC_OFF);
+	// A station that calls us isn't asked whether it is a mailbox, and can't say that it is one
+	run(2000);
+	box_sends(0x3F, NULL);
+	CHECK(next_sent(6000) == 0x73 && next_sent(3000) == -1);
+	box_sends(0x00, "//TB BOX call=Q9BOX-8 v=2026.12.31\r");
+	CHECK(next_sent(6000) == 0x21 && next_sent(3000) == -1);
+	tbc_view(&v);
+	CHECK(v.state == TBC_OTHER);
+	CHECK(packet_send("Hi", now) && next_sent(6000) == 0x20);
 	fake_afsk = was;
 }
 #endif

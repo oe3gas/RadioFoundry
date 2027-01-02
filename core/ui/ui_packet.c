@@ -787,9 +787,31 @@ const ui_scr_def_t ui_packet_frame_screen = {
 
 // ======================= Every tick =======================
 
+// A new line of the caller's, once it is complete: its end, or all of it when it is short
+static bool caller_line(uint32_t end, uint32_t *told, char *out, size_t size)
+{
+	char t[46];
+	uint32_t at = end > sizeof t ? end - sizeof t : 0u;
+	size_t n = end != *told ? ui_svc_packet_text(at, t, sizeof t) : 0u;
+	if (n < 2u || t[n - 1u] != '\n') {
+		return false;
+	}
+	*told = end;
+	size_t from = --n;
+	while (from > 0 && t[from - 1u] != '\n') {
+		from--;
+	}
+	if (from == n || n - from >= size || t[from] == PACKET_MARK_OURS || t[from] == PACKET_MARK_NOTE) {
+		return false;
+	}
+	memcpy(out, t + from, n - from);
+	out[n - from] = '\0';
+	return true;
+}
+
 void ui_packet_tick(void)
 {
-	static uint32_t seen;
+	static uint32_t seen, told;	// told: the text's end when a line of it was last shown
 	static uint8_t was;
 	packet_view_t v;
 	ui_svc_packet_poll();
@@ -802,20 +824,40 @@ void ui_packet_tick(void)
 	if (scr >= SCR_PACKET && scr <= SCR_PACKET_FRAME) {
 		ui_dirty();
 	}
-	bool up = v.state == AX25_LINK_UP && was == AX25_LINK_CONNECTING;
+	bool in = v.called && v.state == AX25_LINK_UP && was == AX25_LINK_OFF;
+	bool up = in || (v.state == AX25_LINK_UP && was == AX25_LINK_CONNECTING);
 	bool down = v.state == AX25_LINK_OFF && was != AX25_LINK_OFF;
 	was = v.state;
 #if CONFIG_PACKET_TBC
-	up = up && scr != SCR_TBC_SYNC;		// shows it itself too
+	up = up && (in || scr != SCR_TBC_SYNC);		// shows it itself too
 #endif
+	told = in ? v.text_end : told;
+	if (in && ui_st.message_tone) {
+		ui_svc_beep(UI_BEEP_MESSAGE);
+	}
+	// A caller waits for an answer: where the user is just looking on, the terminal opens by itself
+	bool idle = scr == SCR_PACKET || scr == SCR_PACKET_MON || (scr == SCR_HOME && ui_depth() == 0);
+#if CONFIG_PACKET_TBC
+	idle = idle || scr == SCR_TBC;
+#endif
+	if (in && idle) {
+		ui_push(SCR_PACKET_TERM, 0);
+		scr = SCR_PACKET_TERM;
+	}
+	static char msg[48];
+	sbuf_t b;
 	if ((up || down) && scr != SCR_PACKET_TERM) {	// the terminal shows it itself
-		static char msg[48];
-		sbuf_t b;
 		sb_init(&b, msg, sizeof msg);
 		sb_str(&b, v.peer);
 		sb_str(&b, ": ");
 		sb_str(&b, ui_packet_state(&v));
 		ui_toast(msg);
+	} else if (v.called && v.state != AX25_LINK_OFF && scr != SCR_PACKET_TERM &&
+		   caller_line(v.text_end, &told, msg, sizeof msg)) {
+		ui_toast(msg);
+		if (ui_st.message_tone) {
+			ui_svc_beep(UI_BEEP_MESSAGE);
+		}
 	}
 }
 #endif

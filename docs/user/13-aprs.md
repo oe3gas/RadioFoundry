@@ -271,7 +271,8 @@ It works in the VFO only: type the packet frequency on the home screen, and set 
 1. Press OK and open **Packet radio**, or press **#** on the home screen. If the TinyBox tiles appear, press **0**.
 2. Press **2** (Connect to...) and pick a station: those you used last, those heard, or **Type a callsign**. For a
    digipeater, type it after the callsign with a space between.
-3. The terminal shows what the station sends. Up and Down scroll.
+3. The terminal shows what the station sends. Up and Down scroll. Lists and help texts that are too wide for the display
+   are drawn together: each entry starts at the left edge, and its further rows are moved in.
 4. Press **\*** for the commands: list your mail, read a message, write one, disconnect and so on. Each has a digit, which
    also works without opening the list. **Read number** offers the messages of the last list.
 5. Press **OK** to type a line of your own.

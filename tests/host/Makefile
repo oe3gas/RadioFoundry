@@ -639,6 +639,12 @@ aprsRadioTestFirst: $(APRSRT) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/a
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_PACKET_TNC=1 -Iout/gen -DCONFIG_PACKET_TERM=1 -DCONFIG_PACKET_FIRST=1 -DCONFIG_VFO=1 -o $@ $(APRSRT) \
 		$(CORE)/packet/packet.c $(CORE)/packet/ax25_link.c $(CORE)/ui/fmt.c $(CORE)/ui/i18n.c -lm
 
+# Wide text in the rows of a small display (9.3), under the sanitizers
+TESTS   += textRowsTest
+textRowsTest: textRowsTest.c $(CORE)/ui/text_rows.c $(CORE)/ui/text_rows.h
+	$(CC) $(CFLAGS) $(CORE_HAL) -DCONFIG_PACKET_TNC=1 -DCONFIG_PACKET_TERM=1 -Wshadow -fsanitize=address,undefined \
+		-fno-sanitize-recover=undefined -o $@ textRowsTest.c $(CORE)/ui/text_rows.c
+
 # ... and with the mailbox client on its connections
 TESTS   += aprsRadioTestMailbox
 aprsRadioTestMailbox: $(APRSRT) $(TBCLIB) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/aprs/*.h) $(wildcard $(CORE)/packet/*) $(LANG_H)
@@ -756,7 +762,7 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ boardBandTest.c
 
 run: run-core
-run-core: radioCoreTest radioTaskTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest aprsRadioTestPacket ax25LinkTest aprsRadioTestTerm aprsRadioTestFirst aprsRadioTestMailbox tbcTest radioCoreTestAir radioCoreTestAirModemVoice \
+run-core: radioCoreTest radioTaskTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest aprsRadioTestPacket ax25LinkTest aprsRadioTestTerm aprsRadioTestFirst aprsRadioTestMailbox tbcTest textRowsTest radioCoreTestAir radioCoreTestAirModemVoice \
           adcPcmTest sampleTapTest lineTapTest lineTonesTest rx2LinkTest rx2DmrTest dlMemTest keyassignTest volumePotTest volumePotTestTuned powerSwitchTest powerOffTest powerOffTestButton startUpTest boardBandTest batteryTest afskTonegenTest imageStampTest imageStampTestKept bt01Test btDevTest radioCoreTestYsfAprs
 	./aprsRadioTest
 	./aprsRadioTestPacket
@@ -765,6 +771,7 @@ run-core: radioCoreTest radioTaskTest radioCoreTestNoVfoDmr radioCoreTestModemVo
 	./aprsRadioTestFirst
 	./aprsRadioTestMailbox
 	./tbcTest
+	./textRowsTest
 	./afskTonegenTest
 	./radioCoreTest
 	./radioTaskTest
@@ -1062,7 +1069,7 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
 # the long-press rules; uiSim renders screens to PNG (make ui-gallery: docs/ux/screens/, contact sheets in
 # docs/ux/screens/sheets/). Built without the __attribute__ override above so the weak service stubs
 # (ui_svc_stub.c) give way to the simulator's.
-UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_rooms.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_dual.c $(CORE)/ui/ui_bt.c $(CORE)/ui/ui_packet.c $(CORE)/ui/ui_tbc.c $(CORE)/packet/tbc.c $(CORE)/packet/ax25_link.c $(CORE)/aprs/ax25.c $(CORE)/bt/bt_kind.c $(CORE)/radio/tones.c \
+UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_rooms.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_dual.c $(CORE)/ui/ui_bt.c $(CORE)/ui/ui_packet.c $(CORE)/ui/text_rows.c $(CORE)/ui/ui_tbc.c $(CORE)/packet/tbc.c $(CORE)/packet/ax25_link.c $(CORE)/aprs/ax25.c $(CORE)/bt/bt_kind.c $(CORE)/radio/tones.c \
            $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_edit.c $(CORE)/codeplug/zone_shift.c $(CORE)/radio/radio_am.c \
            $(CORE)/radio/radio_bcast.c $(CORE)/support/sha256.c $(CORE)/support/image_hash.c \
            $(CORE)/support/support_info.c sim/ui_sim.c sim/ui_png.c

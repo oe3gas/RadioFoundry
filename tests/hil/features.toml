@@ -378,7 +378,7 @@ spec = "docs/spec/aprs.md"
 [feature.packet_term]
 switch = "PACKET_TERM"
 spec = "docs/spec/aprs.md"
-source = ["core/packet/ax25_link.c", "core/packet/packet.c", "core/ui/ui_packet.c"]
+source = ["core/packet/ax25_link.c", "core/packet/packet.c", "core/ui/ui_packet.c", "core/ui/text_rows.c"]
 
 [feature.packet_first]
 switch = "PACKET_FIRST"

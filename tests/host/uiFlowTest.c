@@ -3059,6 +3059,8 @@ static const flow_t packet_flows[] = {
 	{ "T ... staying put when more comes", "aprs:packet packetpeer down ctx 2 1 packetup packetlong", "up up packetmail",
 	  "screen=packet-terminal hides=Direwolf", 2, false },
 	{ "T disconnect", "aprs:packet packetpeer down ctx 2 1 packetup", "0", "screen=packet-terminal shows=Disconnected", 1, false },
+	{ "T a help for 80 columns, its columns drawn together", "aprs:packet packetpeer down ctx 2 1 packetup", "packethelp",
+	  "screen=packet-terminal shows=LM__List_messages", 0, false },
 	{ "T disconnect from the overview", "aprs:packet packetpeer down ctx 2 1 packetup back", "2",
 	  "screen=packet shows=Connect_to", 1, false },
 	{ "T the station ends it", "aprs:packet packetpeer down ctx 2 1 packetup", "packetbye",

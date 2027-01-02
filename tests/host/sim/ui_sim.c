@@ -673,8 +673,8 @@ bool ui_svc_aprs_msg_delete(uint8_t i)
 	return true;
 }
 #if CONFIG_PACKET_TERM
-// The packet terminal (core/ui/ui_packet.c): "packetup" the station called answers, "packetno" it doesn't, "packetmail"
-// the mailbox sends a list of mails, "packetlong" a long text, "packetbye" it disconnects
+// The packet terminal (core/ui/ui_packet.c): "packetup" the station called answers, "packetno" it doesn't, "packethelp" it
+// sends its help, "packetmail" a list of mails, "packetlong" a long text, "packetbye" it disconnects
 static struct {
 	packet_view_t v;
 	char text[3000];
@@ -4428,6 +4428,15 @@ static bool run_token(char *t, char *err, size_t len)
 			pkt_say("MSG# TS SIZE TO     FROM   DATE   SUBJECT\n"
 				"  12 PN  340 Q0SIM  Q1ABC  260927 Sked 80m tonight\n"
 				"  11 BY  812 ALL    Q3XYZ  260926 Direwolf notes\nTinyBox (A,B,H,J,K,L,R,S,V,?) >\n");
+		} else if (strcmp(t, "packethelp") == 0) {	// made for 80 columns
+			pkt_say("TinyBox commands:\n"
+				"  A          Abort output (stop a long list or message)\n"
+				"  B          Bye (log off)\n"
+				"  C          Chat: list the chat boards\n"
+				"  C board    Chat: join a board (name or number)\n"
+				"  L          List messages. TSF = Type (P private, B bulletin),\n"
+				"             Status (N new, Y read)\n"
+				"  LM         List messages to you\n");
 		} else if (strcmp(t, "packetlong") == 0) {
 			for (int i = 1; i <= 40; i++) {
 				char l[40];

@@ -488,6 +488,18 @@ would answer twice.
 Text from the other station is shown line by line: CR, LF and CR LF end a line, other control characters are dropped, and
 UTF-8 letters become Latin-1 where they have one. A line the user sends ends in CR.
 
+Mailboxes write for 80 columns, so `core/ui/text_rows.c` arranges what is too wide for the display. The text itself stays
+as it came in, and mails of the mailbox client (9.5) are shown the same way:
+
+- **Tables**: consecutive lines that are indented or have a gap of two or more spaces are judged together. When one of
+  them is too wide, all of them lose their indent, the gap after the first column becomes two spaces and the others one.
+  An entry's further rows are moved in by two, and a color display shows its first column in another color. A line that
+  starts eight or more spaces in belongs to the entry before it.
+- **Paragraphs** keep their indent, at most four spaces, in every row. Other text wraps at the left edge.
+- **Lines drawn across the page** (`-----`) take one row.
+
+A table that fits is left alone.
+
 What is said to the other station is a table in the UI (`commands[]` in `ui_packet.c`): a label, the text sent and what it
 needs (nothing, a message number, a callsign, a typed line). The engine knows no mailbox. The table holds the one-letter
 commands that W0RLI style mailboxes share (L, LM, R, RM, SP, K, B, ...); another kind of station can get a table of its
@@ -507,7 +519,7 @@ own. Message numbers are offered from the list the mailbox sent last, lines of t
 On a radio without QUICK or digit keys OK opens the commands. When a connection comes up or ends while another screen is
 open, the status line says so.
 
-Not tried on the radio. Host tests: `ax25LinkTest`, `aprsRadioTestTerm`, `uiFlowTestTerm`.
+Not tried on the radio. Host tests: `ax25LinkTest`, `aprsRadioTestTerm`, `textRowsTest`, `uiFlowTestTerm`.
 
 ### 9.4 Packet radio first
 

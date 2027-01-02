@@ -12,6 +12,7 @@
 #include "gfx.h"
 #include "config.h"
 #include "fmt.h"
+#include "text_rows.h"
 #if CONFIG_HOTSPOT
 #include "hotspot/hotspot.h"
 #endif
@@ -236,6 +237,10 @@ void ui_draw_title(const font_t *f, int x, int y, int max_w, const char *prefix,
 void ui_draw_hint(const char *text, bool toast);
 // One line of word-wrapped text into line, at most max_w pixels wide; returns where the next line starts
 const char *ui_wrap_line(const font_t *f, const char *t, int max_w, char *line, size_t cap);
+#if CONFIG_PACKET_TERM
+// A row of text_rows.h, a table's first column in a color of its own
+void ui_draw_text_row(const font_t *f, int x, int y, text_row_t *r, color_t c);
+#endif
 // The bottom row: the toast if there is one, else the hint (unless hints are off)
 void ui_draw_bottom(const ui_state_t *s, const char *hint);
 // The banner, if one is up, over the lower part of the screen

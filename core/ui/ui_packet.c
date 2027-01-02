@@ -579,58 +579,20 @@ static void term_enter(void)
 	term_up = 0;
 }
 
-typedef struct {
-	char text[64];
-	char mark;		// PACKET_MARK_*, 0: the other station's
-	bool more;		// the next row goes on with this line
-} term_row_t;
+// Static: too large for the UI task's stack
+static text_rows_t term_rows;
+static text_row_t term_row;
 
-// One row of cols characters from *at on; false at the end of the text
-static bool term_row(uint32_t *at, int cols, term_row_t *r)
+// The next row; what happened to the connection, which its text has as a number, in words
+static bool term_next(void)
 {
-	char t[68];
-	size_t max = cols < (int)sizeof r->text - 1 ? (size_t)cols : sizeof r->text - 1u;
-	size_t n = ui_svc_packet_text(*at, t, max + 2u);	// a mark, and the character after the last
-	size_t k = 0;
-	if (n == 0) {
+	if (!text_rows_next(&term_rows, &term_row)) {
 		return false;
 	}
-	if (!r->more) {
-		r->mark = '\0';
-		if (t[0] == PACKET_MARK_OURS || t[0] == PACKET_MARK_NOTE) {
-			r->mark = t[0];
-			k = 1;
-		}
+	if (term_row.mark == PACKET_MARK_NOTE) {
+		uint8_t ev = (uint8_t)(term_row.text[0] - '0');
+		str_copy(term_row.text, term_rows.cols + 1u, tr(events[ev < EVENTS ? ev : 0u]));
 	}
-	if (r->mark == PACKET_MARK_NOTE) {
-		uint8_t ev = n > 1u ? (uint8_t)(t[1] - '0') : 0u;
-		str_copy(r->text, max + 1u, tr(events[ev < EVENTS ? ev : 0u]));
-		r->more = false;
-		*at += 3u;		// the mark, the event, the line's end
-		return true;
-	}
-	size_t len = 0;
-	while (k + len < n && len < max && t[k + len] != '\n') {
-		len++;
-	}
-	size_t skip = 0;
-	r->more = false;
-	if (k + len < n && t[k + len] == '\n') {
-		skip = 1;
-	} else if (k + len < n) {	// too long: at the last space, if that leaves enough of the row
-		r->more = true;
-		size_t cut = len;
-		while (cut > len / 2u && t[k + cut] != ' ') {
-			cut--;
-		}
-		if (cut > len / 2u) {
-			len = cut;
-			skip = 1;
-		}
-	}
-	memcpy(r->text, t + k, len);
-	r->text[len] = '\0';
-	*at += (uint32_t)(k + len + skip);
 	return true;
 }
 
@@ -639,7 +601,6 @@ static void term_draw(void)
 	const ui_layout_t *L = &ui_layout;
 	const font_t *f = L->tiny;
 	packet_view_t v;
-	term_row_t r;
 	ui_svc_packet_view(&v);
 	gfx_clear(ui_col.bg);
 	int y = ui_draw_top(ui_view(), &ui_st, v.state != AX25_LINK_OFF ? v.peer : TR(PACKET_TITLE_TERMINAL, "Terminal"),
@@ -647,8 +608,8 @@ static void term_draw(void)
 	int end = ui_st.hints || ui_st.toast != NULL ? L->hint_y : gfx_height();
 	int rows = (end - y) / f->h, cols = (gfx_width() - 3) / f->w;
 	uint16_t total = 0;
-	r.more = false;
-	for (uint32_t at = v.text_start; term_row(&at, cols, &r);) {
+	text_rows_start(&term_rows, ui_svc_packet_text, v.text_start, cols);
+	while (term_next()) {
 		total++;
 	}
 	if (term_up > 0 && total > term_total) {
@@ -660,12 +621,11 @@ static void term_draw(void)
 		term_up = term_max;
 	}
 	uint16_t first = (uint16_t)(term_max - term_up);
-	r.more = false;
-	uint32_t at = v.text_start;
-	for (uint16_t i = 0; i < first + rows && term_row(&at, cols, &r); i++) {
+	text_rows_start(&term_rows, ui_svc_packet_text, v.text_start, cols);
+	for (uint16_t i = 0; i < first + rows && term_next(); i++) {
 		if (i >= first) {
-			gfx_text(f, 0, y + (i - first) * f->h, r.text, r.mark == PACKET_MARK_OURS ? ui_col.focus :
-				r.mark == PACKET_MARK_NOTE && gfx_bpp() > 1 ? ui_col.dim : ui_col.fg);
+			ui_draw_text_row(f, 0, y + (i - first) * f->h, &term_row, term_row.mark == PACKET_MARK_OURS ? ui_col.focus :
+				term_row.mark == PACKET_MARK_NOTE && gfx_bpp() > 1 ? ui_col.dim : ui_col.fg);
 		}
 	}
 	if (total == 0) {

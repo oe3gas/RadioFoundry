@@ -3404,6 +3404,19 @@ static int list_bottom(const ui_state_t *s)
 	return s == NULL || s->hints || s->toast ? ui_layout.hint_y : gfx_height();
 }
 
+#if CONFIG_PACKET_TERM
+void ui_draw_text_row(const font_t *f, int x, int y, text_row_t *r, color_t c)
+{
+	gfx_text(f, x, y, r->text, c);
+	if (r->key > 0 && gfx_bpp() > 1) {
+		char after = r->text[r->key];
+		r->text[r->key] = '\0';
+		gfx_text(f, x, y, r->text, ui_col.warn);
+		r->text[r->key] = after;
+	}
+}
+#endif
+
 // One line of word-wrapped text: copies into line what fits in max_w pixels (breaking at the last space, or inside a
 // word longer than the line, never shortening), returns where the next line starts
 const char *ui_wrap_line(const font_t *f, const char *t, int max_w, char *line, size_t cap)

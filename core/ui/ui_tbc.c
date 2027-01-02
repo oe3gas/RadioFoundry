@@ -544,29 +544,6 @@ static void set_when(char *out, size_t cap, uint32_t t)
 	sb_when(&b, t);
 }
 
-// How much of s fits in a row of cols characters, and what to skip after it
-static size_t wrap(const char *s, size_t cols, size_t *skip)
-{
-	size_t n = 0;
-	*skip = 0;
-	while (s[n] != '\0' && s[n] != '\n' && n < cols) {
-		n++;
-	}
-	if (s[n] == '\n') {
-		*skip = 1;
-	} else if (s[n] != '\0') {
-		size_t cut = n;
-		while (cut > n / 2u && s[cut] != ' ') {
-			cut--;
-		}
-		if (cut > n / 2u) {
-			n = cut;
-			*skip = 1;
-		}
-	}
-	return n;
-}
-
 // Draws s in rows from y to end at most (-1: only counts); returns the rows it takes
 static int wrapped(const font_t *f, const char *s, int x, int y, int w, int end, color_t c)
 {
@@ -1565,6 +1542,11 @@ static void read_reply(void)
 	}
 }
 
+static size_t read_text(uint32_t at, char *out, size_t max)
+{
+	return tbc_mail_text(read_nr, at, out, max);
+}
+
 static void read_draw(void)
 {
 	tbc_mail_t m;
@@ -1611,18 +1593,15 @@ static void read_draw(void)
 		return;
 	}
 	// The text is read row by row: a long one has no copy here
-	size_t cols = (size_t)((w - 6) / f->w), at = 0, skip;
-	cols = cols < sizeof t - 2u ? cols : sizeof t - 2u;
+	static text_rows_t from;	// static: too large for the UI task's stack
+	static text_row_t row;
 	int rows = (end - y) / f->h;
 	uint16_t total = 0;
-	for (size_t k; (k = tbc_mail_text(read_nr, at, t, cols + 1u)) > 0; total++) {
-		t[k] = '\0';
-		size_t len = wrap(t, cols, &skip);
-		t[len] = '\0';
+	text_rows_start(&from, read_text, 0, (w - 6) / f->w);
+	for (; text_rows_next(&from, &row); total++) {
 		if (total >= read_top && total < read_top + rows) {
-			gfx_text(f, 3, y + (total - read_top) * f->h, t, ui_col.fg);
+			ui_draw_text_row(f, 3, y + (total - read_top) * f->h, &row, ui_col.fg);
 		}
-		at += len + skip;
 	}
 	if (m.flags & TBC_MAIL_CUT) {
 		if (total >= read_top && total < read_top + rows) {

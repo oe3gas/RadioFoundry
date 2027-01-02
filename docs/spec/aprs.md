@@ -488,11 +488,22 @@ A computer on the packet TNC that uses the same address comes first: for 10 minu
 address the radio doesn't answer calls, and when both took the same one, the radio leaves it to the computer without
 another frame. A computer that only listens isn't known to the radio, so the two would answer its first call together.
 
-The terminal opens by itself when the home screen, the overview, the monitor or the mailbox client's start page is
-showing. Any other page stays, and the status line shows who connected and then each line the caller writes. The message
-tone sounds with both. A caller isn't added to the stations connected to. Its program's first line `//TB? CLIENT ...`,
+No page opens by itself. While there is a connection, whoever made it, Home shows it in place of the channel activity:
+"Connected:", how long, the callsign, and the last line of a caller or the unread mail of a mailbox (9.5). A display
+with less room shows the callsign only. On other pages the status line shows who connected and then each line the caller
+writes, except in the terminal, which has them already. The message tone sounds with both. A caller isn't added to the stations connected to. Its program's first line `//TB? CLIENT ...`,
 by which TinyBox clients recognize each other, is left out of the text and not answered, so the caller's side is a plain
 terminal too.
+
+A SABM repeated before any text was exchanged means that the answer to the first got lost, and changes nothing. After
+text it starts the connection anew, and the terminal says so, because the last line may be missing on either side.
+
+**Texts for a caller.** Somebody who calls the radio is a person, not a mailbox, so QUICK in the terminal then offers ten
+short texts instead of the commands, and the digits 1 to 9 and 0 send them. The built-in ones are in English and German
+(`texts[]` in `ui_packet.c`), and CONTEXT switches, in the same setting as the phrases of 9.5. The settings area can hold
+the user's own, one key each from 0x1F20 on ([codeplug-settings.md](codeplug-settings.md) 3); a text of the user's own
+replaces the built-in one in both languages. `tools/packet_texts.py` reads and writes them as a text file, over the codeplug
+protocol, and leaves every other key as it is. The radio reads them whenever the terminal or the list opens.
 
 Its frames go through the packet TNC's queue as a kind of their own, under 9.2's rules for the channel, carrier sense and
 PTT, and never share a transmission with the computer's. The radio's address is its callsign with the APRS SSID. A
@@ -524,8 +535,9 @@ own. Message numbers are offered from the list the mailbox sent last, lines of t
 |---|---|---|
 | Overview (Tools > Packet radio, or CONTEXT (`#`) on Home on a channel that can carry packets while the packet TNC is on) | `packet` | digits pick |
 | Stations to connect to: the last ones, those heard, Type a callsign | `packet-connect` | digits pick; choosing one turns the packet TNC on |
-| Terminal | `packet-terminal` | OK types a line (connects when there is no connection), QUICK (`*`) or CONTEXT the commands, a digit its command without the list, Up / Down and the knob scroll |
+| Terminal | `packet-terminal` | OK types a line (connects when there is no connection), QUICK (`*`) or CONTEXT the commands, a digit its command without the list, Up / Down and the knob scroll. With a caller QUICK and the digits are the texts |
 | Commands | `packet-menu` | digits pick, QUICK closes |
+| Texts for a caller | `packet-say` | digits send, CONTEXT the language, QUICK closes |
 | Message numbers | `packet-pick` | OK |
 | Typing | `packet-text` | as the message composer |
 | Frames on the channel, newest first | `packet-monitor`, `packet-frame` | OK opens one |
@@ -597,7 +609,7 @@ has the mail.
 
 | Screen | Name | Keys |
 |---|---|---|
-| Start page (Packet radio, or CONTEXT on Home) | `tbc` | a digit its tile, `0` the overview of 9.3 |
+| Start page (Packet radio, or CONTEXT on Home) | `tbc` | a digit its tile, `0` the overview of 9.3. While a station that called is connected: its callsign as the title, and only Monitor, Terminal and Disconn |
 | Connecting, login and sync | `tbc-sync` | OK goes to the mail, or stops or asks again |
 | Inbox, sent mail, outbox | `tbc-mail` | CONTEXT the next box, QUICK the mail's menu |
 | One mail or bulletin | `tbc-read` | OK replies, Left / Right the next mail, QUICK its menu |

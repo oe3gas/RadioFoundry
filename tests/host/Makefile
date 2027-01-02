@@ -2391,9 +2391,10 @@ run-cpsclient: cpsSim
 ifneq ($(PYTHON),)
 	$(PYTHON) -B cpsClientTest.py
 	$(PYTHON) -B cpsFastClientTest.py
+	$(PYTHON) -B packetTextsTest.py
 	$(PYTHON) -B iddbLookupClientTest.py
 else
-	@echo "# cpsClientTest, cpsFastClientTest, iddbLookupClientTest skipped (no python3)"
+	@echo "# cpsClientTest, cpsFastClientTest, packetTextsTest, iddbLookupClientTest skipped (no python3)"
 endif
 .PHONY: run-cpsclient
 

@@ -109,6 +109,11 @@ typedef struct {
 	char entry_digits[UI_ENTRY_MAX + 1];
 	const char *toast;		// one-line message over the hint row, NULL = none
 	uint8_t quick_focus;		// 0..8 = tiles 1..9
+#if CONFIG_PACKET_TERM
+	const char *packet_call;	// Home: the station a packet connection is up with, NULL: none
+	const char *packet_line;	// ... and its last line, or what else is new, NULL or ""
+	uint32_t packet_up_ms;		// ... since when
+#endif
 #if CONFIG_PACKET_TBC
 	const char *strip_word;		// in the status strip in place of the channel's mode, NULL: the mode
 #endif

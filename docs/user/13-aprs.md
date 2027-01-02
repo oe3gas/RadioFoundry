@@ -242,7 +242,7 @@ commands. **Packet radio** in the main menu, or **#** on the home screen, opens 
 | 5 Write | A new mail |
 | 6 Sync | Sends the outbox and fetches what is new |
 | 7 Monitor, 8 Terminal | As below. While you are logged in, the terminal takes the mailbox's commands |
-| 9 Connect, Hang up | Starts or ends the connection |
+| 9 Connect, Disconn | Starts or ends the connection |
 
 **Writing without much typing.** Pick a phrase with its digit. In a phrase with a time or a frequency, press Left or Right to
 change it. **#** switches the phrases between English and German. The next page shows the whole mail: **1** sends it, **2**
@@ -280,9 +280,33 @@ It works in the VFO only: type the packet frequency on the home screen, and set 
 To write mail, choose **Write mail to...** and type the callsign. The mailbox asks for a subject: press OK and type it, then
 the text line by line, then choose **End the mail**.
 
-Other stations can also connect to the radio, under your callsign with its SSID. You hear the message tone and the terminal
-opens, or the status line shows the callsign if you are on another page. Press **OK** to write a line; **0** disconnects.
-The radio takes one connection at a time. It must be on the packet channel, but no page has to be open.
+While a connection is up, the home screen shows it below the frequency: **Connected:**, the callsign and how long.
+
+**When a station calls you.** Other stations can also connect to the radio, under your callsign with its SSID. You hear the
+message tone, and the home screen shows the callsign and the last line the station sent. On another page the status line
+shows both. The radio takes one connection at a time. It must be on the packet channel, but no page has to be open.
+
+Press **#** on the home screen. The tiles are now **1** Monitor, **2** Terminal and **3** Disconn. In the terminal, press
+**OK** to write a line, or **\*** for ten short texts such as "One moment, please." The digits 1 to 9 and 0 send them, from
+the list or directly. In the list, **#** switches between English and German.
+
+**Your own short texts** go into the radio from a computer, with `packet_texts.py` from the `tools` folder (it needs Python
+and pyserial). Write a text file, for example `texts.txt`:
+
+```
+1 = Hello from Vienna!
+2 = One moment, please.
+0 = 73 and goodbye!
+```
+
+Connect the programming cable, close other programs that use the port, and run (with your port in place of COM10):
+
+```
+py tools\packet_texts.py write texts.txt --port COM10
+```
+
+A text has at most 80 characters. A digit you leave out keeps the radio's built-in text. The rest of the codeplug isn't
+changed and the radio doesn't restart. `read` instead of `write` saves the radio's texts to a new file.
 
 The commands are those of common mailboxes such as TinyBox, FBB or JNOS. Not every station knows all of them.
 

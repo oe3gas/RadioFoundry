@@ -683,9 +683,11 @@ static struct {
 #if CONFIG_PACKET_TBC
 static void tbc_sim_reset(void);
 #endif
+static bool own_sim;		// the user has a text of its own on 1
 static void pkt_sim_reset(void)
 {
 	memset(&pkt_sim, 0, sizeof pkt_sim);
+	own_sim = false;
 #if CONFIG_PACKET_TBC
 	tbc_sim_reset();
 #endif
@@ -736,6 +738,9 @@ bool ui_svc_packet_monitor(uint8_t i, packet_mon_t *out)
 	out->ms = now_ms > 4000u * (i + 1u) ? now_ms - 4000u * (i + 1u) : 0;
 	return true;
 }
+// "packetowntext": the user's own text on 1
+void ui_svc_packet_texts_load(void) {}
+const char *ui_svc_packet_own_text(uint8_t i) { return own_sim && i == 0 ? "Gr\xFC\xDF" "e aus Wien" : ""; }
 #if CONFIG_PACKET_TBC
 // The mailbox client (core/ui/ui_tbc.c), the real one against a small mailbox (tbc_box.h): "packettbc" it answers and logs
 // in, "packetkey" it doesn't know the key yet, "packetsay" somebody in the chat means us
@@ -4404,6 +4409,8 @@ static bool run_token(char *t, char *err, size_t len)
 	if (strncmp(t, "packet", 6) == 0 && strcmp(t, "packettx") != 0) {
 		if (strcmp(t, "packetpeer") == 0) {		// connected to Q9BOX-8 once before
 			pkt_sim.peer = true;
+		} else if (strcmp(t, "packetowntext") == 0) {
+			own_sim = true;
 		} else if (strcmp(t, "packetup") == 0) {
 			pkt_event(AX25_LINK_EV_UP);
 			pkt_say("Welcome to TinyBox Q9BOX-8, hello Q0SIM.\nYou have 2 new message(s).\nTinyBox (A,B,H,J,K,L,R,S,V,?) >\n");

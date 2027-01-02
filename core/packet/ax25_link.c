@@ -223,6 +223,7 @@ static bool take_nr(ax25_link_t *l, uint8_t nr, uint32_t now_ms)
 	if (n == 0) {
 		return true;
 	}
+	l->used = true;
 	l->nseg = (uint8_t)(l->nseg - n);
 	memmove(&l->seg[0], &l->seg[n], l->nseg * sizeof(l->seg[0]));
 	l->va = nr;
@@ -274,6 +275,7 @@ static void take_i(ax25_link_t *l, uint8_t control, uint8_t pid, const uint8_t *
 		return;
 	}
 	if (((control >> 1) & 7u) == l->vr) {
+		l->used = true;
 		l->vr = (uint8_t)((l->vr + 1u) & 7u);
 		l->rej_sent = false;
 		l->owe_rej = false;
@@ -360,7 +362,12 @@ static void take_u(ax25_link_t *l, uint8_t control, uint32_t now_ms)
 		l->state = AX25_LINK_UP;
 		l->tries = 0;
 		l->t1_on = false;
-		l->ops->event(up ? AX25_LINK_EV_RESET : AX25_LINK_EV_UP, l->ops->ctx);
+		if (!up) {
+			l->used = false;
+			l->ops->event(AX25_LINK_EV_UP, l->ops->ctx);
+		} else if (l->used) {	// else it only asks again, as our answer was lost
+			l->ops->event(AX25_LINK_EV_RESET, l->ops->ctx);
+		}
 		return;
 	case U_DISC:
 		l->owe_ua = true;
@@ -375,6 +382,7 @@ static void take_u(ax25_link_t *l, uint8_t control, uint32_t now_ms)
 			l->tries = 0;
 			l->t1_on = false;
 			l->owe_setup = false;
+			l->used = false;
 			l->ops->event(AX25_LINK_EV_UP, l->ops->ctx);
 		} else if (l->state == AX25_LINK_RELEASING) {
 			link_off(l, AX25_LINK_EV_CLOSED);

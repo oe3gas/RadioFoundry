@@ -43,6 +43,7 @@
 #define CODEPLUG_KEY_PACKET_PEER	0x1F00u	// packet stations connected to, the last first (0x1F00-0x1F03; core/packet)
 #define CODEPLUG_KEY_PACKET_ID	0x1F10u		// the secret key the radio shows mailboxes who it is with (core/packet)
 #define CODEPLUG_KEY_PACKET_PHRASES 0x1F11u	// one byte: the language of the mailbox client's phrases, 0 English, 1 German
+#define CODEPLUG_KEY_PACKET_TEXT	0x1F20u	// what a digit sends a station that called, 1-9 then 0 (0x1F20-0x1F29; core/ui)
 
 // How a key's value is encoded (docs/spec/codeplug-settings.md 3.1): the encoding, never a width. A type is never
 // redefined, only grown by appending bytes

@@ -572,22 +572,40 @@ static const tile_t home_tiles[9] = {
 	{ TRN(PACKET_TITLE_CONNECT, "Connect"), IC_PLUG, NULL },
 };
 
-static uint16_t home_count(void) { return H_COUNT; }
+// A station that called is a person: what a mailbox offers is left out
+static const uint8_t call_tiles[] = { H_MONITOR, H_TERMINAL, H_CONNECT };
+#define CALL_TILES	((uint16_t)sizeof call_tiles)
+
+static bool caller(void)
+{
+	static packet_view_t p;
+	ui_svc_packet_view(&p);
+	return p.called && p.state != AX25_LINK_OFF;
+}
+
+static uint16_t home_count(void) { return caller() ? CALL_TILES : H_COUNT; }
 
 static void home_item(uint16_t i, ui_item_t *it)
 {
 	static tbc_view_t v;
 	static packet_view_t p;
 	tbc_view(&v);
+	uint16_t at = i;
+	bool call = caller();
+	if (call) {
+		i = i < CALL_TILES ? call_tiles[i] : H_COUNT;
+	}
 	tile_item(home_tiles, i, it);
+	item_num_set(it, (uint16_t)(at + 1u));
 	switch (i) {
+	case H_TERMINAL: num(it->value, sizeof it->value, call ? ui_packet_unseen() : 0u); break;
 	case H_MAIL: num(it->value, sizeof it->value, v.unread); break;
 	case H_CHAT: num(it->value, sizeof it->value, v.board != 0 ? v.chat_new : 0u); break;
 	case H_SYNC: num(it->value, sizeof it->value, v.drafts); break;
 	case H_CONNECT:
 		ui_svc_packet_view(&p);
 		if (p.state != AX25_LINK_OFF) {
-			str_copy(it->label, sizeof it->label, TR(TBC_TILE_HANG_UP, "Hang up"));
+			str_copy(it->label, sizeof it->label, TR(TBC_TILE_DISCONN, "Disconn"));
 		}
 		break;
 	case H_MORE: str_copy(it->label, sizeof it->label, TR(TBC_ROW_MORE, "More")); break;
@@ -613,7 +631,11 @@ static void home_select(uint16_t i, bool hold)
 	tbc_view_t v;
 	tbc_view(&v);
 	ui_svc_packet_view(&p);
+	if (caller()) {
+		i = i < CALL_TILES ? call_tiles[i] : H_COUNT;
+	}
 	switch (i) {
+	case H_COUNT: break;
 	case H_MAIL: ui_push(SCR_TBC_MAIL, 0); break;
 	case H_CHAT: chat_open(); break;
 	case H_BULLETINS: ui_push(SCR_TBC_RUBRICS, 0); break;
@@ -643,6 +665,56 @@ static void home_select(uint16_t i, bool hold)
 	}
 }
 
+static const char *home_title(void)
+{
+	static char t[32];
+	static packet_view_t p;
+	if (!caller()) {
+		return tr(TRX(TBC_TITLE, "TBClient"));
+	}
+	sbuf_t b;
+	ui_svc_packet_view(&p);
+	sb_init(&b, t, sizeof t);
+	sb_str(&b, TR(PACKET_TITLE_CONNECTED, "Connected:"));
+	sb_chr(&b, ' ');
+	sb_str(&b, p.peer);
+	return t;
+}
+
+// Three tiles as wide as the page
+static void call_draw(void)
+{
+	int y = top(NULL, home_title()), w = gfx_width(), h = (bottom() - y) / (int)CALL_TILES;
+	if (ui_frame()->focus >= CALL_TILES) {
+		ui_frame()->focus = 0;
+	}
+	for (uint16_t i = 0; i < CALL_TILES; i++, y += h) {
+		ui_item_t it = { 0 };
+		bool f = i == ui_frame()->focus;
+		color_t c = f ? ui_col.focus_fg : ui_col.fg;
+		char key[2] = { (char)('1' + i), '\0' };
+		home_item(i, &it);
+		if (f) {
+			gfx_fill(0, y, w, h, ui_col.focus);
+		}
+		gfx_rect(0, y, w, h + 1, ui_col.line);
+		gfx_text(F_SMALL, 4, y + 2, key, f ? c : ui_col.dim);
+		icon((icon_t)home_tiles[call_tiles[i]].ic, 36, y + h / 2 - 12, c, f ? ui_col.focus : ui_col.bg);
+		gfx_text(ui_layout.medium, 90, y + (h - ui_layout.medium->h) / 2, it.label, c);
+		if (it.value[0] != '\0') {
+			int bw = gfx_text_width(F_SMALL, it.value) + 6;
+			gfx_round_fill(w - bw - 4, y + 3, bw, F_SMALL->h, ui_col.warn);
+			gfx_text(F_SMALL, w - bw - 1, y + 3, it.value, ui_col.pill_dark_fg);
+		}
+	}
+	finish(TR(TBC_HINT_CALL, "1-3 pick  Back"));
+}
+
+static bool home_key(const input_event_t *ev)
+{
+	return !caller() && tile_key(ev);	// a column of tiles: the list's own keys
+}
+
 static void home_draw(void)
 {
 	static packet_view_t p;
@@ -653,7 +725,11 @@ static void home_draw(void)
 		ui_draw_this_list();
 		return;
 	}
-	int y = top(NULL, tr(TRX(TBC_TITLE, "TBClient")));
+	if (caller()) {
+		call_draw();
+		return;
+	}
+	int y = top(NULL, home_title());
 	tbc_view(&v);
 	ui_svc_packet_view(&p);
 	bool up = p.state == AX25_LINK_UP || p.state == AX25_LINK_RECOVERING;
@@ -673,8 +749,8 @@ static void home_draw(void)
 }
 
 const ui_scr_def_t ui_tbc_screen = {
-	.name = "tbc", .flags = SF_LIST | SF_NUMBERED, .prefix = TRX(TBC_TITLE, "TBClient"), .hint = HINT_PICK,
-	.count = home_count, .item = home_item, .select = home_select, .draw = home_draw, .key = tile_key,
+	.name = "tbc", .flags = SF_LIST | SF_NUMBERED, .title = home_title, .hint = HINT_PICK,
+	.count = home_count, .item = home_item, .select = home_select, .draw = home_draw, .key = home_key,
 };
 
 // ======================= Login and exchange =======================

@@ -5049,8 +5049,8 @@ msgstr "Ligado"
 
 #: core/ui/ui_packet.c
 msgctxt "PACKET_EVENT_RESET"
-msgid "Connection set up again"
-msgstr "Ligação refeita"
+msgid "Restarted: check last line"
+msgstr "Refeita: ver última linha"
 
 #: core/ui/ui_packet.c
 msgctxt "PACKET_EVENT_DISCONNECTED"
@@ -5243,6 +5243,26 @@ msgid "Commands"
 msgstr "Comandos"
 
 #: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_SAY_DE"
+msgid "{0-9 send  # English  Back|0-9 send  # English}"
+msgstr "{0-9 enviar  # English  Volt.|0-9 enviar  # English}"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_SAY_EN"
+msgid "{0-9 send  # Deutsch  Back|0-9 send  # Deutsch}"
+msgstr "{0-9 enviar  # Deutsch  Volt.|0-9 enviar  # Deutsch}"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_SAY"
+msgid "0-9 send  Back"
+msgstr "0-9 enviar  Voltar"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_SAY"
+msgid "Send"
+msgstr "Enviar"
+
+#: core/ui/ui_packet.c
 msgctxt "PACKET_ROW_TYPE_NUMBER"
 msgid "Type a number"
 msgstr "Escrever número"
@@ -5252,10 +5272,20 @@ msgctxt "PACKET_TITLE_NUMBER"
 msgid "Number"
 msgstr "Número"
 
+#: core/ui/ui_packet.c core/ui/ui_screens.c core/ui/ui_tbc.c
+msgctxt "PACKET_TITLE_CONNECTED"
+msgid "Connected:"
+msgstr "Ligado:"
+
 #: core/ui/ui_packet.c
 msgctxt "PACKET_EMPTY_TERMINAL"
 msgid "OK: connect to a station"
 msgstr "OK: ligar a uma estação"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_TERMINAL_CALL"
+msgid "{OK type  * texts  Back|OK type  * texts}"
+msgstr "{OK texto  * frases  Voltar|OK texto  * frases}"
 
 #: core/ui/ui_packet.c
 msgctxt "PACKET_HINT_TERMINAL"
@@ -5271,6 +5301,11 @@ msgstr "OK ligar  Voltar"
 msgctxt "PACKET_BODY_BYTES"
 msgid " bytes: "
 msgstr " bytes: "
+
+#: core/ui/ui_packet.c core/ui/ui_tbc.c
+msgctxt "TBC_TITLE_MAIL"
+msgid "Mail"
+msgstr "Correio"
 
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"
@@ -6293,6 +6328,11 @@ msgid "{Back: channel's talkgroup|Back default target}"
 msgstr "{Voltar: talkgroup do canal|Voltar destino padrão}"
 
 #: core/ui/ui_screens.c
+msgctxt "HOME_HINT_PACKET"
+msgid "0-9 freq  # Packet  Up/Dn"
+msgstr "0-9 freq  # Packet  Ac/Ab"
+
+#: core/ui/ui_screens.c
 msgctxt "HOME_HINT_VFO"
 msgid "0-9 freq  * Quick  Up/Dn"
 msgstr "0-9 freq  * Rápido  Sob/Des"
@@ -6683,11 +6723,6 @@ msgid "send"
 msgstr "enviar"
 
 #: core/ui/ui_tbc.c
-msgctxt "TBC_TITLE_MAIL"
-msgid "Mail"
-msgstr "Correio"
-
-#: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_CHAT"
 msgid "Chat"
 msgstr "Chat"
@@ -6713,14 +6748,19 @@ msgid "Sync"
 msgstr "Sincro"
 
 #: core/ui/ui_tbc.c
-msgctxt "TBC_TILE_HANG_UP"
-msgid "Hang up"
-msgstr "Desligar"
+msgctxt "TBC_TILE_DISCONN"
+msgid "Disconn"
+msgstr "Deslig."
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_MORE"
 msgid "More"
 msgstr "Mais"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_CALL"
+msgid "1-3 pick  Back"
+msgstr "1-3 escolher  Voltar"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_HOME"

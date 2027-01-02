@@ -57,7 +57,7 @@ typedef enum {
 #if CONFIG_PACKET_TERM
 	// Packet radio without a computer (ui_packet.c): the overview, the stations to connect to, the terminal, its
 	// commands, a number picked from a list, a line typed, the monitor and one frame of it (ui_packet_tick: in a row)
-	SCR_PACKET, SCR_PACKET_CONNECT, SCR_PACKET_TERM, SCR_PACKET_MENU, SCR_PACKET_PICK, SCR_PACKET_TEXT, SCR_PACKET_MON,
+	SCR_PACKET, SCR_PACKET_CONNECT, SCR_PACKET_TERM, SCR_PACKET_MENU, SCR_PACKET_SAY, SCR_PACKET_PICK, SCR_PACKET_TEXT, SCR_PACKET_MON,
 	SCR_PACKET_FRAME,
 #endif
 #if CONFIG_PACKET_TBC
@@ -171,6 +171,7 @@ enum { UI_PACKET_TEXT_LINE, UI_PACKET_TEXT_CALL, UI_PACKET_TEXT_NUMBER, UI_PACKE
 void ui_menus_packet_text(tr_id_t title, uint8_t max, uint8_t kind, void (*done)(void));
 const char *ui_menus_packet_typed(void);
 void ui_packet_tick(void);	// every UI tick (ui_packet.c)
+uint8_t ui_packet_unseen(void);	// lines of a station that called us, not looked at in the terminal yet
 const char *ui_packet_state(const packet_view_t *v);	// "Connected", "Calling", why it ended
 void ui_packet_dial(const char *path);	// connect, and show how it goes
 #endif

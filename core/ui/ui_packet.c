@@ -18,8 +18,11 @@ static bool connected(const packet_view_t *v)
 	return v->state == AX25_LINK_UP || v->state == AX25_LINK_RECOVERING;
 }
 
+static uint8_t unseen;	// what ui_packet_unseen counts
+static void term_bottom(void);
+
 // What happened to the connection, by ax25_link_event_t
-static const tr_id_t events[] = { TRN(PACKET_EVENT_CONNECTED, "Connected"), TRN(PACKET_EVENT_RESET, "Connection set up again"),
+static const tr_id_t events[] = { TRN(PACKET_EVENT_CONNECTED, "Connected"), TRN(PACKET_EVENT_RESET, "Restarted: check last line"),
 	TRN(PACKET_EVENT_DISCONNECTED, "Disconnected"), TRN(PACKET_EVENT_PEER_CLOSED, "The station disconnected"),
 	TRN(PACKET_EVENT_REFUSED, "The station is busy"), TRN(PACKET_EVENT_NO_ANSWER, "No answer"),
 	TRN(PACKET_EVENT_LOST, "Connection lost") };
@@ -420,6 +423,82 @@ const ui_scr_def_t ui_packet_menu_screen = {
 	.count = menu_count, .item = menu_item, .select = menu_select, .key = menu_key,
 };
 
+// ======================= What to send a station that called =======================
+
+// It is a person, not a mailbox: a digit sends a text, the user's own (ui_svc_packet.h) or one of these. They are in the
+// language of who reads them, not in the menus'
+static const char *const texts[2][UI_PACKET_TEXTS] = {
+	{ "Hello!", "One moment, please.", "Yes.", "No.", "Please repeat.", "Good copy, thanks.", "I'm on the road.",
+	  "I'll call you later.", "See you on the air.", "73 and goodbye!" },
+	{ "Hallo!", "Einen Moment, bitte.", "Ja.", "Nein.", "Bitte wiederholen.", "Gut gelesen, danke.", "Bin unterwegs.",
+	  "Melde mich sp\xE4ter.", "Bis bald am Band.", "73 und tsch\xFCss!" },
+};
+
+static uint8_t texts_language(void)
+{
+#if CONFIG_PACKET_TBC
+	return ui_svc_packet_phrases();
+#else
+	return 0;
+#endif
+}
+
+static const char *say_text(uint16_t i)
+{
+	const char *own = ui_svc_packet_own_text((uint8_t)i);
+	return own[0] != '\0' ? own : texts[texts_language()][i];
+}
+
+static uint16_t say_count(void) { return UI_PACKET_TEXTS; }
+
+static void say_item(uint16_t i, ui_item_t *it)
+{
+	if (i < UI_PACKET_TEXTS) {
+		item_num_set(it, (uint16_t)(i + 1u));
+		str_copy(it->label, sizeof it->label, say_text(i));
+		it->flags |= UI_ITEM_PREVIEW;
+	}
+}
+
+static void say_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	ui_pop();
+	if (i < UI_PACKET_TEXTS) {
+		term_bottom();
+		send(say_text(i));
+	}
+}
+
+static bool say_key(const input_event_t *ev)
+{
+#if CONFIG_PACKET_TBC
+	if (ev->action == ACT_CONTEXT && ev->gesture == GESTURE_PRESS) {
+		ui_svc_packet_set_phrases(!ui_svc_packet_phrases());
+		ui_dirty();
+		return true;
+	}
+#endif
+	return menu_key(ev);
+}
+
+static const char *say_hint(void)
+{
+#if CONFIG_PACKET_TBC
+	return ui_svc_packet_phrases() ? TR(PACKET_HINT_SAY_DE, TEXT_ALT_OPEN "0-9 send  # English  Back" TEXT_ALT_NEXT
+		"0-9 send  # English" TEXT_ALT_CLOSE) : TR(PACKET_HINT_SAY_EN, TEXT_ALT_OPEN "0-9 send  # Deutsch  Back"
+		TEXT_ALT_NEXT "0-9 send  # Deutsch" TEXT_ALT_CLOSE);
+#else
+	return TR(PACKET_HINT_SAY, "0-9 send  Back");
+#endif
+}
+
+const ui_scr_def_t ui_packet_say_screen = {
+	.name = "packet-say", .flags = SF_LIST | SF_NUMBERED | SF_OWN_QUICK | SF_HINT_FN,
+	.prefix = TRN(PACKET_TITLE_SAY, "Send"), .hint_fn = say_hint,
+	.count = say_count, .item = say_item, .select = say_select, .key = say_key, .enter = ui_svc_packet_texts_load,
+};
+
 // ======================= A number from the last list =======================
 
 #define PICK_MAX	24u
@@ -574,9 +653,16 @@ static uint16_t term_up;	// rows scrolled up from the end
 static uint16_t term_max;	// the most, from the last draw
 static uint16_t term_total;
 
+static void term_bottom(void)
+{
+	term_up = 0;
+}
+
 static void term_enter(void)
 {
 	term_up = 0;
+	unseen = 0;
+	ui_svc_packet_texts_load();
 }
 
 // Static: too large for the UI task's stack
@@ -603,8 +689,9 @@ static void term_draw(void)
 	packet_view_t v;
 	ui_svc_packet_view(&v);
 	gfx_clear(ui_col.bg);
-	int y = ui_draw_top(ui_view(), &ui_st, v.state != AX25_LINK_OFF ? v.peer : TR(PACKET_TITLE_TERMINAL, "Terminal"),
-		ui_packet_state(&v)) + 1;
+	bool on = connected(&v);
+	int y = ui_draw_top(ui_view(), &ui_st, on ? TR(PACKET_TITLE_CONNECTED, "Connected:") :
+		v.state != AX25_LINK_OFF ? v.peer : TR(PACKET_TITLE_TERMINAL, "Terminal"), on ? v.peer : ui_packet_state(&v)) + 1;
 	int end = ui_st.hints || ui_st.toast != NULL ? L->hint_y : gfx_height();
 	int rows = (end - y) / f->h, cols = (gfx_width() - 3) / f->w;
 	uint16_t total = 0;
@@ -624,8 +711,8 @@ static void term_draw(void)
 	text_rows_start(&term_rows, ui_svc_packet_text, v.text_start, cols);
 	for (uint16_t i = 0; i < first + rows && term_next(); i++) {
 		if (i >= first) {
-			ui_draw_text_row(f, 0, y + (i - first) * f->h, &term_row, term_row.mark == PACKET_MARK_OURS ? ui_col.focus :
-				term_row.mark == PACKET_MARK_NOTE && gfx_bpp() > 1 ? ui_col.dim : ui_col.fg);
+			ui_draw_text_row(f, 0, y + (i - first) * f->h, &term_row, gfx_bpp() <= 1 ? ui_col.fg :
+				term_row.mark == PACKET_MARK_OURS ? ui_col.warn : term_row.mark == PACKET_MARK_NOTE ? ui_col.dim : ui_col.fg);
 		}
 	}
 	if (total == 0) {
@@ -638,8 +725,17 @@ static void term_draw(void)
 		gfx_fill(gfx_width() - 3, y + rows * f->h - 2, 3, 2, ui_col.dim);
 	}
 	ui_draw_banner(&ui_st);
-	ui_draw_bottom(&ui_st, connected(&v) ? TR(PACKET_HINT_TERMINAL, TEXT_ALT_OPEN "OK type  * commands  Back" TEXT_ALT_NEXT
+	ui_draw_bottom(&ui_st, on && v.called ? TR(PACKET_HINT_TERMINAL_CALL, TEXT_ALT_OPEN "OK type  * texts  Back"
+		TEXT_ALT_NEXT "OK type  * texts" TEXT_ALT_CLOSE) : on ? TR(PACKET_HINT_TERMINAL, TEXT_ALT_OPEN "OK type  * commands  Back" TEXT_ALT_NEXT
 		"OK type  * menu" TEXT_ALT_CLOSE) : TR(PACKET_HINT_TERMINAL_OFF, "OK connect  Back"));
+}
+
+// The other station called us: a person, whom a mailbox's commands are nothing to
+static bool caller(void)
+{
+	packet_view_t v;
+	ui_svc_packet_view(&v);
+	return v.called && connected(&v);
 }
 
 static bool term_key(const input_event_t *ev)
@@ -655,7 +751,14 @@ static bool term_key(const input_event_t *ev)
 		return true;
 	}
 	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9 && press) {	// the menu's digits without the menu
-		run_command((uint16_t)((ev->action - ACT_DIGIT_0 + 9) % 10));
+		uint16_t i = (uint16_t)((ev->action - ACT_DIGIT_0 + 9) % 10);
+		if (caller()) {
+			term_up = 0;
+			send(say_text(i));
+			ui_dirty();
+		} else {
+			run_command(i);
+		}
 		return true;
 	}
 	bool menu = (ev->action == ACT_QUICK || ev->action == ACT_CONTEXT) && press;
@@ -677,7 +780,7 @@ static bool term_key(const input_event_t *ev)
 		menu = true;		// few keys: everything is in the menu
 	}
 	if (menu) {
-		ui_push(SCR_PACKET_MENU, 0);
+		ui_push(caller() ? SCR_PACKET_SAY : SCR_PACKET_MENU, 0);
 		return true;
 	}
 	return false;
@@ -787,77 +890,132 @@ const ui_scr_def_t ui_packet_frame_screen = {
 
 // ======================= Every tick =======================
 
-// A new line of the caller's, once it is complete: its end, or all of it when it is short
-static bool caller_line(uint32_t end, uint32_t *told, char *out, size_t size)
+static char last_line[46];		// the caller's last one: its start
+
+uint8_t ui_packet_unseen(void) { return unseen; }
+
+// The text that came since the last call; true when the caller's lines among it are complete. Lines of our own and what
+// happened to the connection start with a mark
+static bool take_lines(const packet_view_t *v)
 {
-	char t[46];
-	uint32_t at = end > sizeof t ? end - sizeof t : 0u;
-	size_t n = end != *told ? ui_svc_packet_text(at, t, sizeof t) : 0u;
-	if (n < 2u || t[n - 1u] != '\n') {
-		return false;
+	static uint32_t at;
+	static char cur[sizeof last_line];
+	static uint8_t n;
+	static bool start = true, skip;
+	char t[32];
+	bool any = false;
+	if (v->text_end - at > PACKET_TEXT_MAX) {
+		at = v->text_start;
 	}
-	*told = end;
-	size_t from = --n;
-	while (from > 0 && t[from - 1u] != '\n') {
-		from--;
+	while (at != v->text_end) {
+		size_t k = ui_svc_packet_text(at, t, sizeof t);
+		if (k == 0) {
+			break;
+		}
+		at += (uint32_t)k;
+		for (size_t i = 0; i < k; i++) {
+			if (start) {
+				skip = t[i] == PACKET_MARK_OURS || t[i] == PACKET_MARK_NOTE;
+				n = 0;
+			}
+			start = t[i] == '\n';
+			if (!start && n < sizeof cur - 1u) {
+				cur[n++] = t[i];
+			} else if (start && !skip && n > 0 && v->called) {
+				memcpy(last_line, cur, n);
+				last_line[n] = '\0';
+				unseen += unseen < 99u ? 1u : 0u;
+				any = true;
+			}
+		}
 	}
-	if (from == n || n - from >= size || t[from] == PACKET_MARK_OURS || t[from] == PACKET_MARK_NOTE) {
-		return false;
+	return any;
+}
+
+// What Home shows of the connection (ui_screens.c draw_packet)
+static void home_state(const packet_view_t *v)
+{
+	static char call[sizeof v->peer];
+	static uint32_t shown_s;
+	bool up = connected(v);
+	uint32_t s = (ui_st.now_ms - v->up_ms) / 1000u;
+	ui_st.packet_call = up ? call : NULL;
+	if (!up) {
+		return;
 	}
-	memcpy(out, t + from, n - from);
-	out[n - from] = '\0';
-	return true;
+	memcpy(call, v->peer, sizeof call);
+	ui_st.packet_line = v->called ? last_line : NULL;
+	ui_st.packet_up_ms = v->up_ms;
+#if CONFIG_PACKET_TBC
+	if (!v->called && ui_tbc_unread() > 0) {
+		static char mails[24];
+		sbuf_t b;
+		sb_init(&b, mails, sizeof mails);
+		sb_str(&b, TR(TBC_TITLE_MAIL, "Mail"));
+		sb_chr(&b, ' ');
+		sb_u32(&b, ui_tbc_unread(), 1);
+		ui_st.packet_line = mails;
+	}
+#endif
+	if (s != shown_s && ui_frame()->scr == SCR_HOME) {
+		ui_dirty();
+	}
+	shown_s = s;
 }
 
 void ui_packet_tick(void)
 {
-	static uint32_t seen, told;	// told: the text's end when a line of it was last shown
+	static uint32_t seen;
 	static uint8_t was;
 	packet_view_t v;
 	ui_svc_packet_poll();
 	ui_svc_packet_view(&v);
+	home_state(&v);
 	if (v.serial == seen) {
 		return;
 	}
 	seen = v.serial;
 	uint8_t scr = ui_frame()->scr;
-	if (scr >= SCR_PACKET && scr <= SCR_PACKET_FRAME) {
+	// Home shows the connection itself, but for two channels at once and in its large text
+	bool home = scr == SCR_HOME && !ui_st.large_text;
+#if CONFIG_DUAL_WATCH
+	home = home && !ui_st.dual.on;
+#endif
+	if (home || (scr >= SCR_PACKET && scr <= SCR_PACKET_FRAME)) {
 		ui_dirty();
 	}
 	bool in = v.called && v.state == AX25_LINK_UP && was == AX25_LINK_OFF;
 	bool up = in || (v.state == AX25_LINK_UP && was == AX25_LINK_CONNECTING);
 	bool down = v.state == AX25_LINK_OFF && was != AX25_LINK_OFF;
 	was = v.state;
+	if (in) {
+		unseen = 0;
+		last_line[0] = '\0';
+	}
+	bool news = take_lines(&v);
+	bool shown = scr == SCR_PACKET_TERM || (home && !down);		// says so itself
 #if CONFIG_PACKET_TBC
-	up = up && (in || scr != SCR_TBC_SYNC);		// shows it itself too
+	shown = shown || (scr == SCR_TBC_SYNC && up && !in) || (scr == SCR_TBC && in);
+	if (scr == SCR_TBC) {
+		ui_dirty();		// other tiles for a station that called
+	}
 #endif
-	told = in ? v.text_end : told;
-	if (in && ui_st.message_tone) {
+	if (scr == SCR_PACKET_TERM) {
+		unseen = 0;
+	}
+	if ((in || (news && scr != SCR_PACKET_TERM)) && ui_st.message_tone) {
 		ui_svc_beep(UI_BEEP_MESSAGE);
 	}
-	// A caller waits for an answer: where the user is just looking on, the terminal opens by itself
-	bool idle = scr == SCR_PACKET || scr == SCR_PACKET_MON || (scr == SCR_HOME && ui_depth() == 0);
-#if CONFIG_PACKET_TBC
-	idle = idle || scr == SCR_TBC;
-#endif
-	if (in && idle) {
-		ui_push(SCR_PACKET_TERM, 0);
-		scr = SCR_PACKET_TERM;
-	}
-	static char msg[48];
-	sbuf_t b;
-	if ((up || down) && scr != SCR_PACKET_TERM) {	// the terminal shows it itself
+	if ((up || down) && !shown) {
+		static char msg[48];
+		sbuf_t b;
 		sb_init(&b, msg, sizeof msg);
 		sb_str(&b, v.peer);
 		sb_str(&b, ": ");
 		sb_str(&b, ui_packet_state(&v));
 		ui_toast(msg);
-	} else if (v.called && v.state != AX25_LINK_OFF && scr != SCR_PACKET_TERM &&
-		   caller_line(v.text_end, &told, msg, sizeof msg)) {
-		ui_toast(msg);
-		if (ui_st.message_tone) {
-			ui_svc_beep(UI_BEEP_MESSAGE);
-		}
+	} else if (news && (!shown || (home && ui_layout.activity_h < 3 * ui_layout.small->h))) {	// no room for it there
+		ui_toast(last_line);
 	}
 }
 #endif

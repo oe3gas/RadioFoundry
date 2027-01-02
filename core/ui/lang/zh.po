@@ -5051,7 +5051,7 @@ msgstr "已连接"
 
 #: core/ui/ui_packet.c
 msgctxt "PACKET_EVENT_RESET"
-msgid "Connection set up again"
+msgid "Restarted: check last line"
 msgstr "连接已重新建立"
 
 #: core/ui/ui_packet.c
@@ -5245,6 +5245,26 @@ msgid "Commands"
 msgstr "命令"
 
 #: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_SAY_DE"
+msgid "{0-9 send  # English  Back|0-9 send  # English}"
+msgstr "{0-9 发送  # English  返回|0-9 发送  # English}"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_SAY_EN"
+msgid "{0-9 send  # Deutsch  Back|0-9 send  # Deutsch}"
+msgstr "{0-9 发送  # Deutsch  返回|0-9 发送  # Deutsch}"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_SAY"
+msgid "0-9 send  Back"
+msgstr "0-9 发送  返回"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_SAY"
+msgid "Send"
+msgstr "发送"
+
+#: core/ui/ui_packet.c
 msgctxt "PACKET_ROW_TYPE_NUMBER"
 msgid "Type a number"
 msgstr "输入编号"
@@ -5254,10 +5274,20 @@ msgctxt "PACKET_TITLE_NUMBER"
 msgid "Number"
 msgstr "编号"
 
+#: core/ui/ui_packet.c core/ui/ui_screens.c core/ui/ui_tbc.c
+msgctxt "PACKET_TITLE_CONNECTED"
+msgid "Connected:"
+msgstr "已连接:"
+
 #: core/ui/ui_packet.c
 msgctxt "PACKET_EMPTY_TERMINAL"
 msgid "OK: connect to a station"
 msgstr "OK: 连接台站"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_TERMINAL_CALL"
+msgid "{OK type  * texts  Back|OK type  * texts}"
+msgstr "{OK 输入  * 文本  返回|OK 输入  * 文本}"
 
 #: core/ui/ui_packet.c
 msgctxt "PACKET_HINT_TERMINAL"
@@ -5273,6 +5303,11 @@ msgstr "OK 连接  返回"
 msgctxt "PACKET_BODY_BYTES"
 msgid " bytes: "
 msgstr " 字节: "
+
+#: core/ui/ui_packet.c core/ui/ui_tbc.c
+msgctxt "TBC_TITLE_MAIL"
+msgid "Mail"
+msgstr "信件"
 
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"
@@ -6295,6 +6330,11 @@ msgid "{Back: channel's talkgroup|Back default target}"
 msgstr "{返回：信道通话组|返回 默认目标}"
 
 #: core/ui/ui_screens.c
+msgctxt "HOME_HINT_PACKET"
+msgid "0-9 freq  # Packet  Up/Dn"
+msgstr "0-9 频率  # Packet  上/下"
+
+#: core/ui/ui_screens.c
 msgctxt "HOME_HINT_VFO"
 msgid "0-9 freq  * Quick  Up/Dn"
 msgstr "0-9 频率  * 快捷  上下"
@@ -6685,11 +6725,6 @@ msgid "send"
 msgstr "发送"
 
 #: core/ui/ui_tbc.c
-msgctxt "TBC_TITLE_MAIL"
-msgid "Mail"
-msgstr "信件"
-
-#: core/ui/ui_tbc.c
 msgctxt "TBC_TILE_CHAT"
 msgid "Chat"
 msgstr "聊天"
@@ -6715,14 +6750,19 @@ msgid "Sync"
 msgstr "同步"
 
 #: core/ui/ui_tbc.c
-msgctxt "TBC_TILE_HANG_UP"
-msgid "Hang up"
+msgctxt "TBC_TILE_DISCONN"
+msgid "Disconn"
 msgstr "断开"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_ROW_MORE"
 msgid "More"
 msgstr "更多"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_CALL"
+msgid "1-3 pick  Back"
+msgstr "1-3 选择  返回"
 
 #: core/ui/ui_tbc.c
 msgctxt "TBC_HINT_HOME"

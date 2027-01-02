@@ -78,6 +78,7 @@ extern const ui_scr_def_t ui_dual_screen, ui_dual_pick_screen, ui_dual_zone_scre
 #endif
 #if CONFIG_PACKET_TERM
 extern const ui_scr_def_t ui_packet_screen, ui_packet_connect_screen, ui_packet_term_screen, ui_packet_menu_screen,
+	ui_packet_say_screen,
 	ui_packet_pick_screen, ui_packet_mon_screen, ui_packet_frame_screen;	// ui_packet.c
 #endif
 #if CONFIG_PACKET_TBC
@@ -8837,6 +8838,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 #if CONFIG_PACKET_TERM
 	[SCR_PACKET] = &ui_packet_screen, [SCR_PACKET_CONNECT] = &ui_packet_connect_screen,
 	[SCR_PACKET_TERM] = &ui_packet_term_screen, [SCR_PACKET_MENU] = &ui_packet_menu_screen,
+	[SCR_PACKET_SAY] = &ui_packet_say_screen,
 	[SCR_PACKET_PICK] = &ui_packet_pick_screen, [SCR_PACKET_TEXT] = &packet_text_screen,
 	[SCR_PACKET_MON] = &ui_packet_mon_screen, [SCR_PACKET_FRAME] = &ui_packet_frame_screen,
 #endif

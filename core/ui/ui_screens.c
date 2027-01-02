@@ -2438,12 +2438,11 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
 }
 #endif
 
-static void draw_activity(const radio_view_t *v, const ui_state_t *s)
+static void draw_activity(const radio_view_t *v, const ui_state_t *s, int y)
 {
 	const ui_layout_t *L = &ui_layout;
 	const font_t *big = L->medium, *sm = L->small;
 	int w = gfx_width();
-	int y = L->activity_y;
 	bool two = L->activity_h >= big->h + sm->h;
 	if (!two)
 		big = sm;
@@ -2626,6 +2625,10 @@ static const char *home_hint(const radio_view_t *v, const ui_state_t *s)
 			TR(HOME_HINT_TALK_TARGET_CHANNEL, TEXT_ALT_OPEN "Back: channel's talkgroup"
 				TEXT_ALT_NEXT "Back default target" TEXT_ALT_CLOSE);
 #endif
+#if CONFIG_PACKET_TBC
+	if (v->vfo && s->packet_call != NULL)
+		return TR(HOME_HINT_PACKET, "0-9 freq  # Packet  Up/Dn");
+#endif
 	if (v->vfo)
 		return TR(HOME_HINT_VFO, "0-9 freq  * Quick  Up/Dn");
 	return s->home_hint != NULL ? s->home_hint : TR(HOME_HINT_MENU_QUICK, "OK Menu  * Quick");
@@ -2695,6 +2698,59 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 	gfx_text(f, 0, y, fit, v->state == RS_TX ? ui_col.tx : v->state == RS_RX ? ui_col.rx : ui_col.fg);
 }
 
+#if CONFIG_PACKET_TERM
+// A packet connection, under what the VFO or channel shows: in a frame where it and the signal line both fit, else in
+// place of the last activity. True when the activity is to be drawn too, at *y
+static bool draw_packet(const radio_view_t *v, const ui_state_t *s, int *y)
+{
+	const ui_layout_t *L = &ui_layout;
+	const font_t *sm = L->small, *big = L->large;
+	int w = gfx_width(), end = s->hints || s->toast != NULL ? L->hint_y : gfx_height();
+	bool busy = v->state != RS_IDLE || squelch_held_open(v);
+	bool line = s->packet_line != NULL && s->packet_line[0] != '\0';
+	char t[12], fit[48];
+	sbuf_t b;
+	sb_init(&b, t, sizeof t);
+	sb_mmss(&b, (s->now_ms - s->packet_up_ms) / 1000u);
+	const char *up = TR(PACKET_TITLE_CONNECTED, "Connected:");
+	color_t green = gfx_bpp() > 1 ? ui_col.rx : ui_col.fg;
+	int h = 2 * sm->h + big->h + 16, top = *y + 4;
+	if (top + h + 2 + L->medium->h + sm->h <= end) {
+		gfx_rect(2, top, w - 4, h, green);
+		gfx_rect(3, top + 1, w - 6, h - 2, green);
+		gfx_text(sm, 9, top + 5, up, green);
+		gfx_text(sm, w - 9 - gfx_text_width(sm, t), top + 5, t, ui_col.dim);
+		gfx_text(big, (w - gfx_text_width(big, s->packet_call)) / 2, top + 7 + sm->h, s->packet_call, ui_col.fg);
+		if (line) {
+			gfx_text_fit(sm, s->packet_line, w - 18, fit, sizeof fit);
+			gfx_text(sm, 9, top + 9 + sm->h + big->h, fit, gfx_bpp() > 1 ? ui_col.warn : ui_col.fg);
+		}
+		*y = top + h + 2;
+		return busy;
+	}
+	if (busy) {
+		return true;
+	}
+	int room = end - *y, rows = room / sm->h;
+	int at = *y + (room - (rows > 3 ? 3 : rows) * sm->h) / 2;
+	if (rows >= 2) {
+		int x = gfx_text(sm, 0, at, up, green);
+		if (x + gfx_text_width(sm, t) <= w) {
+			gfx_text(sm, w - gfx_text_width(sm, t), at, t, ui_col.dim);
+		}
+		at += sm->h;
+	}
+	gfx_text(sm, 0, at, s->packet_call, ui_col.fg);
+	if (rows < 2) {
+		gfx_text(sm, w - gfx_text_width(sm, t), at, t, ui_col.dim);
+	} else if (rows >= 3 && line) {
+		gfx_text_fit(sm, s->packet_line, w, fit, sizeof fit);
+		gfx_text(sm, 0, at + sm->h, fit, gfx_bpp() > 1 ? ui_col.warn : ui_col.fg);
+	}
+	return false;
+}
+#endif
+
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 {
 #if CONFIG_DUAL_WATCH
@@ -2723,7 +2779,11 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 		draw_chips(v, s);
 		if (ui_layout.sep_y >= 0)
 			gfx_hline(0, ui_layout.sep_y, gfx_width(), ui_col.line);
-		draw_activity(v, s);
+		int y = ui_layout.activity_y;
+#if CONFIG_PACKET_TERM
+		if (s->packet_call == NULL || draw_packet(v, s, &y))
+#endif
+			draw_activity(v, s, y);
 	}
 	ui_draw_banner(s);
 	ui_draw_bottom(s, home_hint(v, s));

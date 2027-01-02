@@ -323,7 +323,11 @@ static void test_ends(void)
 	box_says(0x7F, true, NULL);	// SABME
 	CHECK(ctl(1) == 0x97 && is_rsp(1) && la.state == AX25_LINK_UP);
 	box_says(0x3F, true, NULL);	// SABM
-	CHECK(ctl(2) == 0x73 && A.last == AX25_LINK_EV_RESET);
+	CHECK(ctl(2) == 0x73 && la.state == AX25_LINK_UP && A.last != AX25_LINK_EV_RESET);	// our answer was lost: as new
+	box_says(0x10, true, "y");
+	box_says(0x3F, true, NULL);
+	CHECK(la.state == AX25_LINK_UP && A.last == AX25_LINK_EV_RESET);	// text was exchanged: some may be missing
+	A.count = 3;
 	box_says(0x97, false, "abc");	// FRMR
 	CHECK(la.state == AX25_LINK_CONNECTING && ctl(3) == 0x3F);
 }

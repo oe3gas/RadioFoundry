@@ -62,6 +62,7 @@ typedef struct {
 		uint8_t data[AX25_LINK_SEG_MAX];
 	} seg[AX25_LINK_SEGS];
 	uint8_t tries;
+	bool used;		// text went over it either way since it was set up
 	bool peer_gone;		// dropped: its frames are somebody else's to answer
 	bool peer_busy;		// it sent RNR
 	bool rej_sent;		// a gap reported, not filled yet

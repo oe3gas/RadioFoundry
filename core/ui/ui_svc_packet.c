@@ -3,6 +3,7 @@
 // The UI's packet services over core/packet (ui_svc_packet.h)
 #include "config.h"
 #if CONFIG_PACKET_TERM
+#include <string.h>
 #include "ui_svc_packet.h"
 #include "aprs/aprs.h"
 #include "storage/storage.h"
@@ -50,6 +51,29 @@ bool ui_svc_packet_peer(uint8_t i, char out[PACKET_PEER_MAX + 1])
 {
 	packet_peers_load();
 	return packet_peer(i, out);
+}
+
+static char own[UI_PACKET_TEXTS][PACKET_LINE_MAX + 1];
+
+void ui_svc_packet_texts_load(void)
+{
+	codeplug_kv_cursor_t c;
+	uint16_t key;
+	char t[PACKET_LINE_MAX];
+	int n;
+	memset(own, 0, sizeof own);
+	codeplug_kv_begin(&c, CODEPLUG_KEY_PACKET_TEXT, CODEPLUG_KEY_PACKET_TEXT + UI_PACKET_TEXTS - 1u);
+	while ((n = codeplug_kv_next(&c, &key, t, sizeof t)) >= 0) {
+		char *o = own[key - CODEPLUG_KEY_PACKET_TEXT];
+		for (int i = 0; i < n && i < (int)sizeof t; i++) {	// a control character would end or garble the line
+			*o++ = (uint8_t)t[i] >= 0x20u && (uint8_t)t[i] != 0x7Fu ? t[i] : ' ';
+		}
+	}
+}
+
+const char *ui_svc_packet_own_text(uint8_t i)
+{
+	return i < UI_PACKET_TEXTS ? own[i] : "";
 }
 
 static void store_job(void *ctx)

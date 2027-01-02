@@ -435,6 +435,7 @@
  "screen.satellite_tle_text": "Editing a satellite TLE",
  "screen.tx": "Transmitting",
  "screen.tx_aprs": "Sending an APRS beacon",
+ "screen.tx_packet": "Sending packet radio",
  "screen.tx_private": "Transmitting a private call",
  "screen.tx_dtmf": "Sending touch tones (DTMF) on FM",
  "screen.zone_channels": "Channels in a zone",

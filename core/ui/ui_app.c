@@ -40,7 +40,7 @@
 #include "dmr/sfr.h"
 #endif
 
-#define UI_STACK_MAX		6
+#define UI_STACK_MAX		(CONFIG_PACKET_TBC ? 8 : 6)	// Home, menu, mailbox, mail, one, its answer, the typing page
 #define TOAST_MS		1800
 #define VOLUME_MS		3000	// the volume screen closes this long after the last key, the knob's bar after its last turn
 #define ENTRY_TIMEOUT_MS	10000
@@ -1362,7 +1362,7 @@ bool ui_home_key(const input_event_t *ev)
 #endif
 #if CONFIG_PACKET_TERM
 		else if (ui_view()->ch.mode == RADIO_MODE_FM && packet_on())
-			ui_push(SCR_PACKET, 0);	// nor has a packet
+			ui_push(SCR_PACKET_START, 0);	// nor has a packet
 #endif
 		else
 			open_caller_actions();
@@ -2139,6 +2139,13 @@ static void list_draw(const ui_scr_def_t *d)
 	ui_draw_list(view, &ui_st, &l);
 }
 
+#if CONFIG_PACKET_TBC
+void ui_draw_this_list(void)
+{
+	list_draw(ui_scr[stack[sp].scr]);
+}
+#endif
+
 // --- the app ---
 
 #if CONFIG_DMR_ROAMING
@@ -2820,6 +2827,9 @@ __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_m
 #endif
 #if CONFIG_PACKET_TERM
 	ui_packet_tick();
+#if CONFIG_PACKET_TBC
+	ui_tbc_tick();
+#endif
 #endif
 #if CONFIG_CRASH_SCREEN
 	ui_crash_tick(now_ms);
@@ -2960,6 +2970,9 @@ __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_m
 		entry_cancel();
 	uint16_t unread = ui_svc_msg_unread();
 	unread += aprs_unread();
+#if CONFIG_PACKET_TBC
+	unread += ui_tbc_unread();
+#endif
 	if (unread != ui_st.unread) {
 		ui_st.unread = unread;
 		dirty = true;

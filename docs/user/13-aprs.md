@@ -222,22 +222,91 @@ The radio then sends whatever the program sends, under any callsign, so you are 
 own callsign must still be set in the radio, and it transmits only in amateur bands. PTT goes first. Automatic beacons,
 the digipeater, the iGate and message acknowledgments rest until you turn Packet TNC off.
 
+### Mail and chat on a TinyBox mailbox
+
+With a TinyBox mailbox the **packet** build shows your mail, the bulletins and the chat as pages, and you need no mailbox
+commands. **Packet radio** in the main menu, or **#** on the home screen, opens the start page. Each tile has a digit.
+
+1. Press **9** (Connect) and pick the mailbox. The page shows each step: connected, key accepted, mail fetched.
+2. The first time, the page shows a number such as `1AC2-F192-7028`. It belongs to the key the radio made for itself.
+   Tell the mailbox's operator this number and your callsign. After they release the key, press **OK**. From then on the
+   radio logs in by itself, and nobody else can write in your name.
+3. The page says how much unread mail there is. Press **OK** to open it.
+
+| Tile | What it does |
+|---|---|
+| 1 Mail | Inbox, sent mail and outbox; **#** changes between them. **OK** opens a mail, **\*** shows what else you can do with it |
+| 2 Chat | The mailbox's chat boards. Pick one to enter it |
+| 3 Bulletins | The rubrics and their bulletins |
+| 4 Stations | Who is in your chat board, and the stations the radio heard. Pick one to write to it |
+| 5 Write | A new mail |
+| 6 Sync | Sends the outbox and fetches what is new |
+| 7 Monitor, 8 Terminal | As below. While you are logged in, the terminal takes the mailbox's commands |
+| 9 Connect, Disconn | Starts or ends the connection |
+
+**Writing without much typing.** Pick a phrase with its digit. In a phrase with a time or a frequency, press Left or Right to
+change it. **#** switches the phrases between English and German. The next page shows the whole mail: **1** sends it, **2**
+adds another phrase, **3** lets you type a line. On the typing page, Up and Down pick a frequent word and OK takes it over.
+The umlauts are on the keys of their letters.
+
+You can write without a connection. The mail waits in the outbox and goes out the next time you connect.
+
+**In the chat**, press **OK** to type a line. The digits work at once: 1 sends 73, 2 TNX, 3 a smile, 4 offers the phrases.
+**\*** shows the rest, such as an answer or a reaction to a certain line. A line that mentions your callsign is highlighted.
+
+Good to know:
+
+- Mail and the outbox stay in the radio until you switch it off. The mailbox keeps your mail, so connect again to get it
+  back, but send what is in the outbox first.
+- Long texts are fetched when you open them, because each one takes time at 1200 baud.
+- The key is part of the codeplug. Don't give a backup of your codeplug to others.
+- Mail and chat can be read by everybody on the channel. The key only proves that they come from you.
+
 ### Packet radio without a computer
 
-The **packet** build of the firmware has a terminal: the radio itself connects to a mailbox, a node or another station.
+The **packet** build of the firmware also has a terminal: the radio itself connects to a mailbox, a node or another station.
 It works in the VFO only: type the packet frequency on the home screen, and set FM and 25 kHz in the quick settings
 (**\***) if they aren't yet. Its main menu has Packet radio, APRS, Tools and Settings. Set your callsign first.
 
-1. Press OK and open **Packet radio**, or press **#** on the home screen.
+1. Press OK and open **Packet radio**, or press **#** on the home screen. If the TinyBox tiles appear, press **0**.
 2. Press **2** (Connect to...) and pick a station: those you used last, those heard, or **Type a callsign**. For a
    digipeater, type it after the callsign with a space between.
-3. The terminal shows what the station sends. Up and Down scroll.
+3. The terminal shows what the station sends. Up and Down scroll. Lists and help texts that are too wide for the display
+   are drawn together: each entry starts at the left edge, and its further rows are moved in.
 4. Press **\*** for the commands: list your mail, read a message, write one, disconnect and so on. Each has a digit, which
    also works without opening the list. **Read number** offers the messages of the last list.
 5. Press **OK** to type a line of your own.
 
 To write mail, choose **Write mail to...** and type the callsign. The mailbox asks for a subject: press OK and type it, then
 the text line by line, then choose **End the mail**.
+
+While a connection is up, the home screen shows it below the frequency: **Connected:**, the callsign and how long.
+
+**When a station calls you.** Other stations can also connect to the radio, under your callsign with its SSID. You hear the
+message tone, and the home screen shows the callsign and the last line the station sent. On another page the status line
+shows both. The radio takes one connection at a time. It must be on the packet channel, but no page has to be open.
+
+Press **#** on the home screen. The tiles are now **1** Monitor, **2** Terminal and **3** Disconn. In the terminal, press
+**OK** to write a line, or **\*** for ten short texts such as "One moment, please." The digits 1 to 9 and 0 send them, from
+the list or directly. In the list, **#** switches between English and German.
+
+**Your own short texts** go into the radio from a computer, with `packet_texts.py` from the `tools` folder (it needs Python
+and pyserial). Write a text file, for example `texts.txt`:
+
+```
+1 = Hello from Vienna!
+2 = One moment, please.
+0 = 73 and goodbye!
+```
+
+Connect the programming cable, close other programs that use the port, and run (with your port in place of COM10):
+
+```
+py tools\packet_texts.py write texts.txt --port COM10
+```
+
+A text has at most 80 characters. A digit you leave out keeps the radio's built-in text. The rest of the codeplug isn't
+changed and the radio doesn't restart. `read` instead of `write` saves the radio's texts to a new file.
 
 The commands are those of common mailboxes such as TinyBox, FBB or JNOS. Not every station knows all of them.
 

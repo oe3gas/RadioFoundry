@@ -116,6 +116,9 @@ continuation keeps the reserved bytes and the header length as it found them.
 | 0x1D00 | Zone tags | record list | 0x1D00-0x1DFF: reserved for per-zone mode records ([channel-modes.md](channel-modes.md) 5.6) | none | none yet |
 | 0x1E00 | Bluetooth devices | record list | 0x1E00-0x1E0F: the Bluetooth paired list, oldest first: kind (1 byte, bit 7 set: a choices byte follows the address), address (6 bytes, most significant first), choices (1 byte: bits 0-2 Audio, PTT and keys, Computer link; bit 7 Auto connect), name (the rest, at most 20 bytes). A record with bit 7 clear has no choices byte and takes its kind's defaults ([bluetooth.md](bluetooth.md) 3) | none | Bluetooth in the build (`CONFIG_BT`) |
 | 0x1F00 | Packet stations | record list | 0x1F00-0x1F03: the stations the packet terminal connected to, the last first: the callsign and then the digipeaters, one space between them, at most 24 bytes of ASCII ([aprs.md](aprs.md) 9.3) | none | The packet terminal in the build (`CONFIG_PACKET_TERM`) |
+| 0x1F10 | Packet key | bytes | 32 bytes: the radio's secret Ed25519 key, which it shows a mailbox who it is with ([aprs.md](aprs.md) 9.5). Anybody who has it can write mail in the owner's name | none: the radio makes one | The mailbox client in the build (`CONFIG_PACKET_TBC`) |
+| 0x1F11 | Packet phrases | bytes | 1 byte, changed on the radio only: the language of the mailbox client's phrases: 0 English, 1 German | 0 | The mailbox client in the build (`CONFIG_PACKET_TBC`) |
+| 0x1F20 | Packet texts | record list | 0x1F20-0x1F29: what the digits 1 to 9 and then 0 send to a station that connected to the radio, at most 80 characters of Latin-1 ([aprs.md](aprs.md) 9.3). `tools/packet_texts.py` writes them | the built-in texts | The packet terminal in the build (`CONFIG_PACKET_TERM`) |
 
 **Radio's own copy** is the setting's field in the settings store ([settings-store.md](settings-store.md) 3). Every
 scalar key has one (3.2).

@@ -62,6 +62,8 @@ typedef struct {
 		uint8_t data[AX25_LINK_SEG_MAX];
 	} seg[AX25_LINK_SEGS];
 	uint8_t tries;
+	bool used;		// text went over it either way since it was set up
+	bool peer_gone;		// dropped: its frames are somebody else's to answer
 	bool peer_busy;		// it sent RNR
 	bool rej_sent;		// a gap reported, not filled yet
 	bool ack_due;		// frames received and not acknowledged
@@ -82,6 +84,12 @@ void ax25_link_disconnect(ax25_link_t *l, uint32_t now_ms);
 bool ax25_link_write(ax25_link_t *l, const uint8_t *p, size_t n, uint32_t now_ms);
 // Any received frame (without the FCS). True when it was this connection's
 bool ax25_link_frame(ax25_link_t *l, const uint8_t *frame, size_t n, uint32_t now_ms);
+// A received frame that ax25_link_frame didn't take, in case it is for me: a station's connect request becomes this
+// connection (AX25_LINK_EV_UP) when take is set and the link is off, over the same digipeaters the other way round. Any
+// other is refused, so the station isn't left waiting. True when a connection came up
+bool ax25_link_answer(ax25_link_t *l, const ax25_addr_t *me, const uint8_t *frame, size_t n, bool take, uint32_t now_ms);
+// End the connection without another frame: somebody else with our address has it
+void ax25_link_drop(ax25_link_t *l);
 // Often (every 100 ms or so). on_air: frames of this link still wait for the transmitter or are being sent, which holds
 // the wait for an answer and collects acknowledgments into one
 void ax25_link_tick(ax25_link_t *l, bool on_air, uint32_t now_ms);

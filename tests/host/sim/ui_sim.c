@@ -673,14 +673,25 @@ bool ui_svc_aprs_msg_delete(uint8_t i)
 	return true;
 }
 #if CONFIG_PACKET_TERM
-// The packet terminal (core/ui/ui_packet.c): "packetup" the station called answers, "packetno" it doesn't, "packetmail"
-// the mailbox sends a list of mails, "packetlong" a long text, "packetbye" it disconnects
+// The packet terminal (core/ui/ui_packet.c): "packetup" the station called answers, "packetno" it doesn't, "packethelp" it
+// sends its help, "packetmail" a list of mails, "packetlong" a long text, "packetbye" it disconnects
 static struct {
 	packet_view_t v;
 	char text[3000];
 	bool peer;
 } pkt_sim;
-static void pkt_sim_reset(void) { memset(&pkt_sim, 0, sizeof pkt_sim); }
+#if CONFIG_PACKET_TBC
+static void tbc_sim_reset(void);
+#endif
+static bool own_sim;		// the user has a text of its own on 1
+static void pkt_sim_reset(void)
+{
+	memset(&pkt_sim, 0, sizeof pkt_sim);
+	own_sim = false;
+#if CONFIG_PACKET_TBC
+	tbc_sim_reset();
+#endif
+}
 static void pkt_say(const char *t)
 {
 	size_t n = strlen(t);
@@ -727,6 +738,43 @@ bool ui_svc_packet_monitor(uint8_t i, packet_mon_t *out)
 	out->ms = now_ms > 4000u * (i + 1u) ? now_ms - 4000u * (i + 1u) : 0;
 	return true;
 }
+// "packetowntext": the user's own text on 1
+void ui_svc_packet_texts_load(void) {}
+const char *ui_svc_packet_own_text(uint8_t i) { return own_sim && i == 0 ? "Gr\xFC\xDF" "e aus Wien" : ""; }
+#if CONFIG_PACKET_TBC
+// The mailbox client (core/ui/ui_tbc.c), the real one against a small mailbox (tbc_box.h): "packettbc" it answers and logs
+// in, "packetkey" it doesn't know the key yet, "packetsay" somebody in the chat means us
+#include "packet/packet_key.h"
+#include "packet/tbc.h"
+#include "sim/tbc_box.h"
+static uint8_t phrases_sim;
+static bool tbc_sim;		// the station connected to is one
+void tbc_lock(void) {}
+void tbc_unlock(void) {}
+uint8_t packet_key_state(void) { return PACKET_KEY_READY; }
+uint8_t ui_svc_packet_phrases(void) { return phrases_sim; }
+void ui_svc_packet_set_phrases(uint8_t language) { phrases_sim = language; }
+static void tbc_sim_char(char c)
+{
+	char t[2] = { c, 0 };
+	pkt_say(t);
+}
+static void tbc_sim_text(const char *line)
+{
+	pkt_say(line);
+	pkt_say("\n");
+}
+static void tbc_sim_reset(void)
+{
+	static const tbc_ops_t ops = { box_write, tbc_sim_text };
+	static const uint8_t pub[TBC_KEY_LEN] = { 1, 2, 3 }, device[4] = { 4, 5, 6, 7 };
+	memset(&box, 0, sizeof box);
+	phrases_sim = 0;
+	tbc_sim = false;
+	tbc_init(&ops);
+	tbc_identity(pub, device);
+}
+#endif
 uint8_t ui_svc_packet_connect(const char *path)
 {
 	size_t n = strcspn(path, " ");
@@ -738,13 +786,24 @@ uint8_t ui_svc_packet_connect(const char *path)
 	memset(pkt_sim.v.peer, 0, sizeof pkt_sim.v.peer);
 	memcpy(pkt_sim.v.peer, path, n);
 	pkt_sim.v.state = AX25_LINK_CONNECTING;
+	pkt_sim.v.called = false;
 	pkt_sim.v.serial++;
 	return PACKET_OK;
 }
-void ui_svc_packet_disconnect(void) { pkt_event(AX25_LINK_EV_CLOSED); }
+void ui_svc_packet_disconnect(void)
+{
+	pkt_event(AX25_LINK_EV_CLOSED);
+#if CONFIG_PACKET_TBC
+	tbc_down(now_ms);
+#endif
+}
 bool ui_svc_packet_send(const char *line)
 {
 	char t[PACKET_LINE_MAX + 4];
+#if CONFIG_PACKET_TBC
+	if (tbc_terminal_ours() && !tbc_terminal(line))
+		return false;
+#endif
 	snprintf(t, sizeof t, "%c%s\n", PACKET_MARK_OURS, line);
 	pkt_say(t);
 	return true;
@@ -756,7 +815,19 @@ bool ui_svc_packet_peer(uint8_t i, char out[PACKET_PEER_MAX + 1])
 	strcpy(out, "Q9BOX-8");
 	return true;
 }
-void ui_svc_packet_poll(void) {}
+void ui_svc_packet_poll(void)
+{
+#if CONFIG_PACKET_TBC
+	static const uint8_t sig[TBC_SIG_LEN] = { 9 };
+	size_t n;
+	if (!tbc_sim)
+		return;
+	tbc_tick(now_ms);
+	if (tbc_to_sign(&n) != NULL)
+		tbc_signed(sig);
+	box_read(now_ms, tbc_sim_char);
+#endif
+}
 #endif
 bool hostlink_request_usb_network(bool network) { usb_net = network; return true; }
 bool hostlink_network_mode(void) { return usb_net; }
@@ -4338,15 +4409,51 @@ static bool run_token(char *t, char *err, size_t len)
 	if (strncmp(t, "packet", 6) == 0 && strcmp(t, "packettx") != 0) {
 		if (strcmp(t, "packetpeer") == 0) {		// connected to Q9BOX-8 once before
 			pkt_sim.peer = true;
+		} else if (strcmp(t, "packetowntext") == 0) {
+			own_sim = true;
 		} else if (strcmp(t, "packetup") == 0) {
 			pkt_event(AX25_LINK_EV_UP);
 			pkt_say("Welcome to TinyBox Q9BOX-8, hello Q0SIM.\nYou have 2 new message(s).\nTinyBox (A,B,H,J,K,L,R,S,V,?) >\n");
+#if CONFIG_PACKET_TBC
+		} else if (strcmp(t, "packettbc") == 0 || strcmp(t, "packetkey") == 0) {
+			pkt_event(AX25_LINK_EV_UP);
+			box.unknown_key = t[6] == 'k';
+			tbc_sim = true;
+			tbc_up("Q0SIM-7", now_ms);
+			advance(800);
+		} else if (strcmp(t, "packetfree") == 0) {	// the operator has released the key
+			box.unknown_key = false;
+		} else if (strcmp(t, "packetother") == 0) {	// a station that doesn't answer the client
+			pkt_event(AX25_LINK_EV_UP);
+			tbc_up("Q0SIM-7", now_ms);
+			tbc_tick(now_ms + 40000);
+		} else if (strcmp(t, "packetsay") == 0) {
+			box_chat("Q1ABC: @Q0SIM are you coming on Friday?");
+#endif
+		} else if (strcmp(t, "packetcall") == 0) {	// a station calls us
+			memcpy(pkt_sim.v.peer, "Q3XYZ-8", 8);
+			pkt_sim.v.called = true;
+			pkt_event(AX25_LINK_EV_UP);
+#if CONFIG_PACKET_TBC
+			tbc_called(now_ms);
+#endif
+		} else if (strcmp(t, "packethello") == 0) {	// ... and writes
+			pkt_say("Hello from the hill\n");
 		} else if (strcmp(t, "packetno") == 0) {
 			pkt_event(AX25_LINK_EV_NO_ANSWER);
 		} else if (strcmp(t, "packetmail") == 0) {
 			pkt_say("MSG# TS SIZE TO     FROM   DATE   SUBJECT\n"
 				"  12 PN  340 Q0SIM  Q1ABC  260927 Sked 80m tonight\n"
 				"  11 BY  812 ALL    Q3XYZ  260926 Direwolf notes\nTinyBox (A,B,H,J,K,L,R,S,V,?) >\n");
+		} else if (strcmp(t, "packethelp") == 0) {	// made for 80 columns
+			pkt_say("TinyBox commands:\n"
+				"  A          Abort output (stop a long list or message)\n"
+				"  B          Bye (log off)\n"
+				"  C          Chat: list the chat boards\n"
+				"  C board    Chat: join a board (name or number)\n"
+				"  L          List messages. TSF = Type (P private, B bulletin),\n"
+				"             Status (N new, Y read)\n"
+				"  LM         List messages to you\n");
 		} else if (strcmp(t, "packetlong") == 0) {
 			for (int i = 1; i <= 40; i++) {
 				char l[40];

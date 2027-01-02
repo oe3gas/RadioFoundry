@@ -15,6 +15,16 @@ uint8_t ui_svc_packet_connect(const char *path);
 void ui_svc_packet_disconnect(void);
 bool ui_svc_packet_send(const char *line);
 bool ui_svc_packet_peer(uint8_t i, char out[PACKET_PEER_MAX + 1]);	// stations connected to, the last first
+// The user's own texts for a station that called (the digits 1-9, then 0), written to the codeplug by a computer. _load
+// reads them, as often as the page that shows them opens; "" where there is none
+#define UI_PACKET_TEXTS	10u
+void ui_svc_packet_texts_load(void);
+const char *ui_svc_packet_own_text(uint8_t i);
+#if CONFIG_PACKET_TBC
+// The language of the phrases mails are made of: 0 English, 1 German. Kept in the codeplug's settings area
+uint8_t ui_svc_packet_phrases(void);
+void ui_svc_packet_set_phrases(uint8_t language);
+#endif
 void ui_svc_packet_poll(void);	// every UI tick: stores that list once it changed
 
 #endif

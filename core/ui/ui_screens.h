@@ -12,6 +12,7 @@
 #include "gfx.h"
 #include "config.h"
 #include "fmt.h"
+#include "text_rows.h"
 #if CONFIG_HOTSPOT
 #include "hotspot/hotspot.h"
 #endif
@@ -108,6 +109,14 @@ typedef struct {
 	char entry_digits[UI_ENTRY_MAX + 1];
 	const char *toast;		// one-line message over the hint row, NULL = none
 	uint8_t quick_focus;		// 0..8 = tiles 1..9
+#if CONFIG_PACKET_TERM
+	const char *packet_call;	// Home: the station a packet connection is up with, NULL: none
+	const char *packet_line;	// ... and its last line, or what else is new, NULL or ""
+	uint32_t packet_up_ms;		// ... since when
+#endif
+#if CONFIG_PACKET_TBC
+	const char *strip_word;		// in the status strip in place of the channel's mode, NULL: the mode
+#endif
 	bool quick_edit;		// the focused tile's value editor is open
 	uint8_t brightness;		// backlight percent chosen in quick settings
 	uint8_t tone_target;		// Tone editor: RADIO_TONE_BOTH, RADIO_TONE_TX or RADIO_TONE_RX
@@ -231,6 +240,12 @@ extern uint32_t ui_hint_draws;
 int ui_draw_top(const radio_view_t *v, const ui_state_t *s, const char *prefix, const char *name);
 void ui_draw_title(const font_t *f, int x, int y, int max_w, const char *prefix, const char *name, color_t c);
 void ui_draw_hint(const char *text, bool toast);
+// One line of word-wrapped text into line, at most max_w pixels wide; returns where the next line starts
+const char *ui_wrap_line(const font_t *f, const char *t, int max_w, char *line, size_t cap);
+#if CONFIG_PACKET_TERM
+// A row of text_rows.h, a table's first column in a color of its own
+void ui_draw_text_row(const font_t *f, int x, int y, text_row_t *r, color_t c);
+#endif
 // The bottom row: the toast if there is one, else the hint (unless hints are off)
 void ui_draw_bottom(const ui_state_t *s, const char *hint);
 // The banner, if one is up, over the lower part of the screen

@@ -223,6 +223,7 @@ static bool take_nr(ax25_link_t *l, uint8_t nr, uint32_t now_ms)
 	if (n == 0) {
 		return true;
 	}
+	l->used = true;
 	l->nseg = (uint8_t)(l->nseg - n);
 	memmove(&l->seg[0], &l->seg[n], l->nseg * sizeof(l->seg[0]));
 	l->va = nr;
@@ -274,6 +275,7 @@ static void take_i(ax25_link_t *l, uint8_t control, uint8_t pid, const uint8_t *
 		return;
 	}
 	if (((control >> 1) & 7u) == l->vr) {
+		l->used = true;
 		l->vr = (uint8_t)((l->vr + 1u) & 7u);
 		l->rej_sent = false;
 		l->owe_rej = false;
@@ -290,6 +292,56 @@ static void take_i(ax25_link_t *l, uint8_t control, uint8_t pid, const uint8_t *
 	} else if (poll) {
 		l->owe_final = true;
 	}
+}
+
+// True when every digipeater has passed it on: it is for its destination now
+static bool arrived(const ax25_frame_t *f)
+{
+	for (uint8_t i = 0; i < f->ndigi; i++) {
+		if (!f->digi[i].h) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// The way back is the way it came
+static void way_back(const ax25_frame_t *f, ax25_addr_t *digi)
+{
+	for (uint8_t i = 0; i < f->ndigi; i++) {
+		digi[i] = f->digi[f->ndigi - 1u - i];
+		digi[i].h = false;
+	}
+}
+
+// A call or a frame of another connection's turned down: "not connected" (DM). To a SABME it is a frame reject instead, as
+// stations give that don't know modulo 128: the caller then goes on with SABM, where a DM would end its attempt (AX.25 2.2,
+// the data link's state "awaiting v2.2 connection"). Not kept when there is no room: the other station asks again
+static void refuse(ax25_link_t *l, const ax25_frame_t *f, uint8_t control)
+{
+	ax25_frame_t r;
+	uint8_t buf[AX25_ADDR_BYTES * (2 + AX25_MAX_DIGIS) + 5];
+	bool reject = (control & (uint8_t)~PF) == U_SABME;
+	memset(&r, 0, sizeof(r));
+	r.dst = f->src;
+	r.dst.h = false;
+	r.src = f->dst;
+	r.src.h = true;
+	r.ndigi = f->ndigi;
+	way_back(f, r.digi);
+	r.control = (uint8_t)((reject ? U_FRMR : U_DM) | (control & PF));
+	r.pid = AX25_PID_NONE;
+	size_t len = ax25_encode(&r, buf, sizeof(buf));
+	if (len == 0) {
+		return;
+	}
+	len--;			// the PID goes, as in emit
+	if (reject) {		// the frame's control field, no sequence numbers, W: a control field we don't know
+		buf[len++] = control;
+		buf[len++] = 0;
+		buf[len++] = 0x01u;
+	}
+	(void)l->ops->send(buf, len, l->ops->ctx);
 }
 
 static void take_u(ax25_link_t *l, uint8_t control, uint32_t now_ms)
@@ -310,11 +362,12 @@ static void take_u(ax25_link_t *l, uint8_t control, uint32_t now_ms)
 		l->state = AX25_LINK_UP;
 		l->tries = 0;
 		l->t1_on = false;
-		l->ops->event(up ? AX25_LINK_EV_RESET : AX25_LINK_EV_UP, l->ops->ctx);
-		return;
-	case U_SABME:			// modulo 128: not ours, so it falls back to SABM
-		l->owe_dm = true;
-		l->owe_dm_f = pf;
+		if (!up) {
+			l->used = false;
+			l->ops->event(AX25_LINK_EV_UP, l->ops->ctx);
+		} else if (l->used) {	// else it only asks again, as our answer was lost
+			l->ops->event(AX25_LINK_EV_RESET, l->ops->ctx);
+		}
 		return;
 	case U_DISC:
 		l->owe_ua = true;
@@ -329,6 +382,7 @@ static void take_u(ax25_link_t *l, uint8_t control, uint32_t now_ms)
 			l->tries = 0;
 			l->t1_on = false;
 			l->owe_setup = false;
+			l->used = false;
 			l->ops->event(AX25_LINK_EV_UP, l->ops->ctx);
 		} else if (l->state == AX25_LINK_RELEASING) {
 			link_off(l, AX25_LINK_EV_CLOSED);
@@ -348,6 +402,47 @@ static void take_u(ax25_link_t *l, uint8_t control, uint32_t now_ms)
 	}
 }
 
+bool ax25_link_answer(ax25_link_t *l, const ax25_addr_t *me, const uint8_t *frame, size_t n, bool take, uint32_t now_ms)
+{
+	ax25_frame_t f;
+	size_t at = ax25_control_at(frame, n);
+	if (at == 0) {
+		return false;
+	}
+	(void)ax25_decode(frame, n, &f);	// fills the addresses whatever it makes of the rest
+	if (!ax25_addr_equal(&f.dst, me) || ax25_addr_equal(&f.src, me) || !arrived(&f)) {
+		return false;
+	}
+	uint8_t control = frame[at], kind = control & (uint8_t)~PF;
+	if (kind == U_SABM && take && l->state == AX25_LINK_OFF) {
+		ax25_link_init(l, l->ops);
+		l->me = *me;
+		l->peer = f.src;
+		l->ndigi = f.ndigi;
+		way_back(&f, l->digi);
+		l->t3_ms = now_ms;
+		take_u(l, control, now_ms);
+		flush(l, false, now_ms);
+		return true;
+	}
+	// A poll comes from a station that believes it is
+	// connected, to this radio before it was switched off: now it knows
+	bool poll = f.dst.h && !f.src.h && (control & PF) != 0 && (control & 3u) != 3u;
+	if (kind == U_SABM || kind == U_SABME || kind == U_DISC || poll) {
+		refuse(l, &f, control);
+	}
+	return false;
+}
+
+void ax25_link_drop(ax25_link_t *l)
+{
+	if (l->state != AX25_LINK_OFF) {
+		l->owe_ua = l->owe_dm = false;
+		link_off(l, AX25_LINK_EV_CLOSED);
+	}
+	l->peer_gone = true;
+}
+
 bool ax25_link_frame(ax25_link_t *l, const uint8_t *frame, size_t n, uint32_t now_ms)
 {
 	ax25_frame_t f;
@@ -359,10 +454,8 @@ bool ax25_link_frame(ax25_link_t *l, const uint8_t *frame, size_t n, uint32_t no
 	if (!ax25_addr_equal(&f.src, &l->peer) || !ax25_addr_equal(&f.dst, &l->me)) {
 		return false;
 	}
-	for (uint8_t i = 0; i < f.ndigi; i++) {
-		if (!f.digi[i].h) {
-			return false;	// on its way to a digipeater: it comes again from there
-		}
+	if (!arrived(&f)) {
+		return false;		// on its way to a digipeater: it comes again from there
 	}
 	uint8_t control = frame[at];
 	if ((control & 0xEFu) == AX25_CONTROL_UI) {
@@ -370,10 +463,11 @@ bool ax25_link_frame(ax25_link_t *l, const uint8_t *frame, size_t n, uint32_t no
 	}
 	if (l->state == AX25_LINK_OFF) {
 		// Our answer to its disconnect was lost: told again that we are gone, for a while
-		if ((control & (uint8_t)~PF) == U_DISC && now_ms - l->t3_ms < AX25_LINK_T3_MS) {
+		if (!l->peer_gone && (control & (uint8_t)~PF) == U_DISC && now_ms - l->t3_ms < AX25_LINK_T3_MS) {
 			l->owe_dm = true;
 			l->owe_dm_f = (control & PF) != 0;
 			flush(l, false, now_ms);
+			return true;
 		}
 		return false;
 	}
@@ -382,7 +476,9 @@ bool ax25_link_frame(ax25_link_t *l, const uint8_t *frame, size_t n, uint32_t no
 	if (up && l->t1_on) {
 		l->t1_ms = now_ms;	// it is there and may be sending more: the answer comes after that
 	}
-	if ((control & 3u) == 3u) {
+	if ((control & (uint8_t)~PF) == U_SABME) {
+		refuse(l, &f, control);
+	} else if ((control & 3u) == 3u) {
 		take_u(l, control, now_ms);
 	} else if (!up) {
 		return true;		// left over from before

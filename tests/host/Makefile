@@ -626,11 +626,30 @@ aprsRadioTestTerm: $(APRSRT) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/ap
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_PACKET_TNC=1 -Iout/gen -DCONFIG_PACKET_TERM=1 -o $@ $(APRSRT) \
 		$(CORE)/packet/packet.c $(CORE)/packet/ax25_link.c $(CORE)/ui/fmt.c $(CORE)/ui/i18n.c -lm
 
+# The mailbox client (9.5) and its key, under the sanitizers: what it reads comes from another station
+TESTS   += tbcTest
+TBCLIB  := $(CORE)/packet/tbc.c $(CORE)/packet/packet_key.c $(CORE)/support/ed25519.c $(CORE)/support/sha512.c $(CORE)/support/sha256.c
+tbcTest: tbcTest.c sim/tbc_box.h $(TBCLIB) $(wildcard $(CORE)/packet/*.h) $(wildcard $(CORE)/support/*.h) $(LANG_H)
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -Iout/gen -DCONFIG_PACKET_TNC=1 -DCONFIG_PACKET_TERM=1 -DCONFIG_PACKET_TBC=1 -DPACKET_KEY_TEST \
+		-Wshadow -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tbcTest.c $(TBCLIB) $(CORE)/ui/fmt.c $(CORE)/ui/i18n.c
+
 # ... and with packet radio first: the VFO only, the packet TNC always on
 TESTS   += aprsRadioTestFirst
 aprsRadioTestFirst: $(APRSRT) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/aprs/*.h) $(wildcard $(CORE)/packet/*) $(LANG_H)
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_PACKET_TNC=1 -Iout/gen -DCONFIG_PACKET_TERM=1 -DCONFIG_PACKET_FIRST=1 -DCONFIG_VFO=1 -o $@ $(APRSRT) \
 		$(CORE)/packet/packet.c $(CORE)/packet/ax25_link.c $(CORE)/ui/fmt.c $(CORE)/ui/i18n.c -lm
+
+# Wide text in the rows of a small display (9.3), under the sanitizers
+TESTS   += textRowsTest
+textRowsTest: textRowsTest.c $(CORE)/ui/text_rows.c $(CORE)/ui/text_rows.h
+	$(CC) $(CFLAGS) $(CORE_HAL) -DCONFIG_PACKET_TNC=1 -DCONFIG_PACKET_TERM=1 -Wshadow -fsanitize=address,undefined \
+		-fno-sanitize-recover=undefined -o $@ textRowsTest.c $(CORE)/ui/text_rows.c
+
+# ... and with the mailbox client on its connections
+TESTS   += aprsRadioTestMailbox
+aprsRadioTestMailbox: $(APRSRT) $(TBCLIB) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/aprs/*.h) $(wildcard $(CORE)/packet/*) $(LANG_H)
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -DCONFIG_PACKET_TNC=1 -Iout/gen -DCONFIG_PACKET_TERM=1 -DCONFIG_PACKET_TBC=1 -o $@ $(APRSRT) \
+		$(CORE)/packet/packet.c $(CORE)/packet/ax25_link.c $(TBCLIB) $(CORE)/ui/fmt.c $(CORE)/ui/i18n.c -lm
 
 # Air band AM receive through the radio core (docs/spec/airband-and-broadcast.md 3), a fake board with CAP_AM_RX
 TESTS   += radioListenBandsTest
@@ -743,13 +762,16 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ boardBandTest.c
 
 run: run-core
-run-core: radioCoreTest radioTaskTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest aprsRadioTestPacket ax25LinkTest aprsRadioTestTerm aprsRadioTestFirst radioCoreTestAir radioCoreTestAirModemVoice \
+run-core: radioCoreTest radioTaskTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest aprsRadioTestPacket ax25LinkTest aprsRadioTestTerm aprsRadioTestFirst aprsRadioTestMailbox tbcTest textRowsTest radioCoreTestAir radioCoreTestAirModemVoice \
           adcPcmTest sampleTapTest lineTapTest lineTonesTest rx2LinkTest rx2DmrTest dlMemTest keyassignTest volumePotTest volumePotTestTuned powerSwitchTest powerOffTest powerOffTestButton startUpTest boardBandTest batteryTest afskTonegenTest imageStampTest imageStampTestKept bt01Test btDevTest radioCoreTestYsfAprs
 	./aprsRadioTest
 	./aprsRadioTestPacket
 	./ax25LinkTest
 	./aprsRadioTestTerm
 	./aprsRadioTestFirst
+	./aprsRadioTestMailbox
+	./tbcTest
+	./textRowsTest
 	./afskTonegenTest
 	./radioCoreTest
 	./radioTaskTest
@@ -1047,7 +1069,7 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
 # the long-press rules; uiSim renders screens to PNG (make ui-gallery: docs/ux/screens/, contact sheets in
 # docs/ux/screens/sheets/). Built without the __attribute__ override above so the weak service stubs
 # (ui_svc_stub.c) give way to the simulator's.
-UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_rooms.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_dual.c $(CORE)/ui/ui_bt.c $(CORE)/ui/ui_packet.c $(CORE)/packet/ax25_link.c $(CORE)/aprs/ax25.c $(CORE)/bt/bt_kind.c $(CORE)/radio/tones.c \
+UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_rooms.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_dual.c $(CORE)/ui/ui_bt.c $(CORE)/ui/ui_packet.c $(CORE)/ui/text_rows.c $(CORE)/ui/ui_tbc.c $(CORE)/packet/tbc.c $(CORE)/packet/ax25_link.c $(CORE)/aprs/ax25.c $(CORE)/bt/bt_kind.c $(CORE)/radio/tones.c \
            $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_edit.c $(CORE)/codeplug/zone_shift.c $(CORE)/radio/radio_am.c \
            $(CORE)/radio/radio_bcast.c $(CORE)/support/sha256.c $(CORE)/support/image_hash.c \
            $(CORE)/support/support_info.c sim/ui_sim.c sim/ui_png.c
@@ -1057,7 +1079,7 @@ $(shell python3 $(ROOT)/tools/gen_about.py $(ROOT)/AUTHORS $(ROOT)/platform/stm3
 UIFLAGS := -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wshadow -g $(COVFLAGS) $(SANFLAGS) -I$(CORE) -I$(ROOT)/hal -I. -Iout/gen \
            '-DGFX_FB_BYTES=(320u*320u*2u)' -DGFX_MAX_ROWS=320 -DCONFIG_FONT_XL=1 -DFONT_BOTH -DGFX_INDEXED=1 -DGFX_FIT_TRACE \
            -DCONFIG_BT=1 -DCONFIG_FOTA=1
-UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
+UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc $(CORE)/packet/*.h sim/ui_sim.h sim/tbc_box.h)
 TESTS   += uiFlowTest uiFlowTestNoColor uiSim
 TESTS   += uiFlowTestSatellite uiFlowTestPacket uiSimLangs
 
@@ -1092,6 +1114,11 @@ uiFlowTestTerm: uiFlowTest.c $(UIDEPS)
 TESTS   += uiFlowTestFirst
 uiFlowTestFirst: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_PACKET_TNC=1 -DCONFIG_PACKET_TERM=1 -DCONFIG_PACKET_FIRST=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+
+# ... and with the mailbox client (9.5), the real one against a small mailbox (sim/tbc_box.h)
+TESTS   += uiFlowTestMailbox
+uiFlowTestMailbox: uiFlowTest.c $(UIDEPS)
+	$(CC) $(UIFLAGS) -DCONFIG_PACKET_TNC=1 -DCONFIG_PACKET_TERM=1 -DCONFIG_PACKET_FIRST=1 -DCONFIG_PACKET_TBC=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 
 # UI_LANG=<code> also builds that language in (CONFIG_LANG_<CODE>=1), so a gallery can render in a language that is
 # off by default: make -B uiSim UI_LANG=fr (docs/dev/translating.md). The CJK face compiles to nothing without Chinese
@@ -1137,7 +1164,7 @@ ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiFlowTestPacket uiFlowTestTerm uiFlowTestFirst uiSim uiSimLangs beepReel
+run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiFlowTestPacket uiFlowTestTerm uiFlowTestFirst uiFlowTestMailbox uiSim uiSimLangs beepReel
 	./gfxTest
 	./gfxTestZh
 	./gfxFbEdgeTest
@@ -1150,6 +1177,7 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault 
 	./uiFlowTestPacket
 	./uiFlowTestTerm
 	./uiFlowTestFirst
+	./uiFlowTestMailbox
 	./uiSim --layout
 	./uiSimLangs --asks
 	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
@@ -2363,9 +2391,10 @@ run-cpsclient: cpsSim
 ifneq ($(PYTHON),)
 	$(PYTHON) -B cpsClientTest.py
 	$(PYTHON) -B cpsFastClientTest.py
+	$(PYTHON) -B packetTextsTest.py
 	$(PYTHON) -B iddbLookupClientTest.py
 else
-	@echo "# cpsClientTest, cpsFastClientTest, iddbLookupClientTest skipped (no python3)"
+	@echo "# cpsClientTest, cpsFastClientTest, packetTextsTest, iddbLookupClientTest skipped (no python3)"
 endif
 .PHONY: run-cpsclient
 

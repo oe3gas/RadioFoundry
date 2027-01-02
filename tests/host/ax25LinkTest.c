@@ -129,6 +129,83 @@ static void up(void)
 	A.count = 0;
 }
 
+static bool answer(const char *from, const char *to, uint8_t control, bool cmd, const char *digi, const char *digi2,
+		   bool take)
+{
+	ax25_frame_t f;
+	uint8_t b[AX25_FRAME_MAX];
+	ax25_addr_t me = adr("Q1TST-5");
+	memset(&f, 0, sizeof(f));
+	f.dst = adr(to);
+	f.src = adr(from);
+	f.dst.h = cmd;
+	f.src.h = !cmd;
+	if (digi != NULL) {
+		f.digi[f.ndigi] = adr(digi);
+		f.digi[f.ndigi++].h = true;
+	}
+	if (digi2 != NULL) {
+		f.digi[f.ndigi] = adr(digi2);
+		f.digi[f.ndigi++].h = take;
+	}
+	f.control = control;
+	f.pid = AX25_PID_NONE;
+	size_t n = ax25_encode(&f, b, sizeof(b));
+	return ax25_link_answer(&la, &me, b, n - 1u, take, now);
+}
+
+// Calls to us
+static void test_answer(void)
+{
+	ax25_frame_t f;
+	begin();
+	CHECK(!answer("Q9BOX-8", "Q1TST-6", 0x3F, true, NULL, NULL, true) && A.count == 0);	// another station's
+	CHECK(!answer("Q1TST-5", "Q1TST-5", 0x3F, true, NULL, NULL, true) && A.count == 0);
+	CHECK(answer("Q9BOX-8", "Q1TST-5", 0x3F, true, NULL, NULL, true));
+	CHECK(A.count == 1 && ctl(0) == 0x73 && is_rsp(0) && A.n[0] == 15 && A.last == AX25_LINK_EV_UP && la.state == AX25_LINK_UP);
+	// Our answer was lost: it asks again and gets it again
+	box_says(0x3F, true, NULL);
+	CHECK(A.count == 2 && ctl(1) == 0x73 && la.state == AX25_LINK_UP);
+	box_says(0x00, true, "hi");
+	CHECK(A.ngot == 2);
+	CHECK(ax25_link_write(&la, (const uint8_t *)"yo", 2, now) && ctl(A.count - 1) == 0x20);
+	// Busy for a second one, whether it may be taken or not; the connection stays
+	int n = A.count;
+	CHECK(!answer("Q3XYZ-1", "Q1TST-5", 0x3F, true, NULL, NULL, true) && ctl(n) == 0x1F && is_rsp(n));
+	(void)ax25_decode(A.f[n], A.n[n], &f);
+	CHECK(strcmp(f.dst.call, "Q3XYZ") == 0 && f.dst.ssid == 1 && la.state == AX25_LINK_UP);
+	box_says(0x53, true, NULL);
+	CHECK(ctl(A.count - 1) == 0x73 && A.last == AX25_LINK_EV_PEER_CLOSED && la.state == AX25_LINK_OFF);
+	// Over two digipeaters: back the other way round, not before the second has passed it on
+	begin();
+	CHECK(answer("Q9BOX-8", "Q1TST-5", 0x3F, true, "Q3DIG-1", "Q3DIG-2", true) && A.count == 1);
+	(void)ax25_decode(A.f[0], A.n[0], &f);
+	CHECK(f.ndigi == 2 && f.digi[0].ssid == 2 && f.digi[1].ssid == 1 && !f.digi[0].h && !f.digi[1].h);
+	begin();
+	CHECK(!answer("Q9BOX-8", "Q1TST-5", 0x3F, true, "Q3DIG-1", "Q3DIG-2", false) && A.count == 0);
+	// Modulo 128 is refused, then the caller asks for modulo 8. A poll or DISC of a connection we don't know: not connected
+	CHECK(!answer("Q9BOX-8", "Q1TST-5", 0x7F, true, NULL, NULL, true) && ctl(0) == 0x97 && is_rsp(0) && A.n[0] == 18 && A.f[0][15] == 0x7F && A.f[0][17] == 0x01 && la.state == AX25_LINK_OFF);
+	CHECK(!answer("Q9BOX-8", "Q1TST-5", 0x31, true, NULL, NULL, true) && ctl(1) == 0x1F);
+	CHECK(!answer("Q9BOX-8", "Q1TST-5", 0x53, true, NULL, NULL, true) && ctl(2) == 0x1F);
+	// Never an answer to an answer
+	CHECK(!answer("Q9BOX-8", "Q1TST-5", 0x31, false, NULL, NULL, true) &&
+	      !answer("Q9BOX-8", "Q1TST-5", 0x1F, false, NULL, NULL, true) &&
+	      !answer("Q9BOX-8", "Q1TST-5", 0x73, false, NULL, NULL, true) && A.count == 3);
+	CHECK(!answer("Q9BOX-8", "Q1TST-5", 0x3F, true, NULL, NULL, false) && ctl(3) == 0x1F && la.state == AX25_LINK_OFF);
+	// No room for our answer: it follows
+	begin();
+	A.room = 0;
+	CHECK(answer("Q9BOX-8", "Q1TST-5", 0x3F, true, NULL, NULL, true) && A.count == 0);
+	A.room = -1;
+	wait_ms(200);
+	CHECK(A.count == 1 && ctl(0) == 0x73);
+	// Somebody else has it: not another frame, not even for its goodbye
+	ax25_link_drop(&la);
+	box_says(0x53, true, NULL);
+	wait_ms(1000);
+	CHECK(A.count == 1 && A.last == AX25_LINK_EV_CLOSED && la.state == AX25_LINK_OFF);
+}
+
 static void test_frames(void)
 {
 	begin();
@@ -244,9 +321,13 @@ static void test_ends(void)
 	box_says(0x11, false, NULL);
 	CHECK(la.state == AX25_LINK_UP && la.tries == 0);
 	box_says(0x7F, true, NULL);	// SABME
-	CHECK(ctl(1) == 0x1F && is_rsp(1) && la.state == AX25_LINK_UP);
+	CHECK(ctl(1) == 0x97 && is_rsp(1) && la.state == AX25_LINK_UP);
 	box_says(0x3F, true, NULL);	// SABM
-	CHECK(ctl(2) == 0x73 && A.last == AX25_LINK_EV_RESET);
+	CHECK(ctl(2) == 0x73 && la.state == AX25_LINK_UP && A.last != AX25_LINK_EV_RESET);	// our answer was lost: as new
+	box_says(0x10, true, "y");
+	box_says(0x3F, true, NULL);
+	CHECK(la.state == AX25_LINK_UP && A.last == AX25_LINK_EV_RESET);	// text was exchanged: some may be missing
+	A.count = 3;
 	box_says(0x97, false, "abc");	// FRMR
 	CHECK(la.state == AX25_LINK_CONNECTING && ctl(3) == 0x3F);
 }
@@ -350,6 +431,7 @@ static void run_pair(int loss, bool digi, unsigned seed)
 int main(void)
 {
 	test_frames();
+	test_answer();
 	test_gaps();
 	test_sending();
 	test_ends();

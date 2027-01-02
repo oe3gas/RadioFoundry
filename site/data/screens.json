@@ -223,6 +223,12 @@
     "APRS"
    ]
   },
+  "tx_packet": {
+   "group": "calls",
+   "needs": [
+    "PACKET_TNC"
+   ]
+  },
   "tx_private": {
    "group": "calls",
    "needs": [

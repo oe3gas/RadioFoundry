@@ -472,13 +472,38 @@ Untested on the air.
 ### 9.3 Packet terminal
 
 `CONFIG_PACKET_TERM` (off by default, on in the `packet` variant; needs the packet TNC) lets the radio make an AX.25
-connection itself: to a mailbox, a node or a station, without a computer. Two parts, both free of RTOS calls:
+connection itself, to a mailbox, a node or a station, and take one, without a computer. Two parts, both free of RTOS calls:
 
 - `core/packet/ax25_link.c`: one connection, AX.25 v2.0 / 2.2 with modulo 8 numbers, from the public AX.25 v2.2
-  document. It calls only; while it isn't connected, a SABM, DISC or I frame to the radio gets no answer, so a station on
-  the computer with the same callsign isn't disturbed. Up to 2 digipeaters.
+  document. It calls, over up to 2 digipeaters, and takes calls (below).
 - `core/packet/packet.c`: the text of the connection (the last 6,144 characters), the 4 stations connected to last
   (kept in the settings area, key 0x1F00), and the last 24 frames on the channel, the computer's too.
+
+**Calls to the radio.** A SABM to the radio's address is answered with UA, whatever page is open, as long as the packet TNC
+is on and its channel can carry packets. Frames go back over the digipeaters they came by. There is one connection at a
+time: another caller gets DM (busy). So does a poll or DISC of a connection the radio doesn't know, for example from
+before it was switched off. A SABME (modulo 128) is answered with FRMR, and the caller goes on with SABM.
+
+A computer on the packet TNC that uses the same address comes first: for 10 minutes after its last frame from that
+address the radio doesn't answer calls, and when both took the same one, the radio leaves it to the computer without
+another frame. A computer that only listens isn't known to the radio, so the two would answer its first call together.
+
+No page opens by itself. While there is a connection, whoever made it, Home shows it in place of the channel activity:
+"Connected:", how long, the callsign, and the last line of a caller or the unread mail of a mailbox (9.5). A display
+with less room shows the callsign only. On other pages the status line shows who connected and then each line the caller
+writes, except in the terminal, which has them already. The message tone sounds with both. A caller isn't added to the stations connected to. Its program's first line `//TB? CLIENT ...`,
+by which TinyBox clients recognize each other, is left out of the text and not answered, so the caller's side is a plain
+terminal too.
+
+A SABM repeated before any text was exchanged means that the answer to the first got lost, and changes nothing. After
+text it starts the connection anew, and the terminal says so, because the last line may be missing on either side.
+
+**Texts for a caller.** Somebody who calls the radio is a person, not a mailbox, so QUICK in the terminal then offers ten
+short texts instead of the commands, and the digits 1 to 9 and 0 send them. The built-in ones are in English and German
+(`texts[]` in `ui_packet.c`), and CONTEXT switches, in the same setting as the phrases of 9.5. The settings area can hold
+the user's own, one key each from 0x1F20 on ([codeplug-settings.md](codeplug-settings.md) 3); a text of the user's own
+replaces the built-in one in both languages. `tools/packet_texts.py` reads and writes them as a text file, over the codeplug
+protocol, and leaves every other key as it is. The radio reads them whenever the terminal or the list opens.
 
 Its frames go through the packet TNC's queue as a kind of their own, under 9.2's rules for the channel, carrier sense and
 PTT, and never share a transmission with the computer's. The radio's address is its callsign with the APRS SSID. A
@@ -487,6 +512,18 @@ would answer twice.
 
 Text from the other station is shown line by line: CR, LF and CR LF end a line, other control characters are dropped, and
 UTF-8 letters become Latin-1 where they have one. A line the user sends ends in CR.
+
+Mailboxes write for 80 columns, so `core/ui/text_rows.c` arranges what is too wide for the display. The text itself stays
+as it came in, and mails of the mailbox client (9.5) are shown the same way:
+
+- **Tables**: consecutive lines that are indented or have a gap of two or more spaces are judged together. When one of
+  them is too wide, all of them lose their indent, the gap after the first column becomes two spaces and the others one.
+  An entry's further rows are moved in by two, and a color display shows its first column in another color. A line that
+  starts eight or more spaces in belongs to the entry before it.
+- **Paragraphs** keep their indent, at most four spaces, in every row. Other text wraps at the left edge.
+- **Lines drawn across the page** (`-----`) take one row.
+
+A table that fits is left alone.
 
 What is said to the other station is a table in the UI (`commands[]` in `ui_packet.c`): a label, the text sent and what it
 needs (nothing, a message number, a callsign, a typed line). The engine knows no mailbox. The table holds the one-letter
@@ -498,8 +535,9 @@ own. Message numbers are offered from the list the mailbox sent last, lines of t
 |---|---|---|
 | Overview (Tools > Packet radio, or CONTEXT (`#`) on Home on a channel that can carry packets while the packet TNC is on) | `packet` | digits pick |
 | Stations to connect to: the last ones, those heard, Type a callsign | `packet-connect` | digits pick; choosing one turns the packet TNC on |
-| Terminal | `packet-terminal` | OK types a line (connects when there is no connection), QUICK (`*`) or CONTEXT the commands, a digit its command without the list, Up / Down and the knob scroll |
+| Terminal | `packet-terminal` | OK types a line (connects when there is no connection), QUICK (`*`) or CONTEXT the commands, a digit its command without the list, Up / Down and the knob scroll. With a caller QUICK and the digits are the texts |
 | Commands | `packet-menu` | digits pick, QUICK closes |
+| Texts for a caller | `packet-say` | digits send, CONTEXT the language, QUICK closes |
 | Message numbers | `packet-pick` | OK |
 | Typing | `packet-text` | as the message composer |
 | Frames on the channel, newest first | `packet-monitor`, `packet-frame` | OK opens one |
@@ -507,7 +545,7 @@ own. Message numbers are offered from the list the mailbox sent last, lines of t
 On a radio without QUICK or digit keys OK opens the commands. When a connection comes up or ends while another screen is
 open, the status line says so.
 
-Not tried on the radio. Host tests: `ax25LinkTest`, `aprsRadioTestTerm`, `uiFlowTestTerm`.
+Not tried on the radio. Host tests: `ax25LinkTest`, `aprsRadioTestTerm`, `textRowsTest`, `uiFlowTestTerm`.
 
 ### 9.4 Packet radio first
 
@@ -530,6 +568,63 @@ a connection of the terminal's and for 10 minutes after a computer's last frame.
 only what is heard on the APRS frequency (`answers`, `aprs_packet_rests`).
 
 Not tried on the radio. Host tests: `aprsRadioTestFirst`, `uiFlowTestFirst`.
+
+### 9.5 Mailbox client
+
+`CONFIG_PACKET_TBC` (off by default, on in the `packet` variant; needs the packet terminal) shows the mail, bulletins and
+chat of a TinyBox mailbox as pages of their own, in place of the terminal's text. It speaks the protocol TB1 of that
+mailbox's clients, written from the mailbox's published description:
+
+- `core/packet/tbc.c`: the client. No RTOS call, no radio and no clock: `packet.c` gives it the received characters and
+  the time, and takes its lines. Everything below is plain text on the channel.
+- `core/packet/packet_key.c`: the radio's key, with `core/support/ed25519.c` and `core/support/sha512.c`.
+- `core/ui/ui_tbc.c`: the pages.
+
+**Login.** Once connected the client sends `//TB? CLIENT`. A mailbox that answers `//TB BOX` gets `//CLIENT TB1` with what
+the client can do, sends a random value with `//AUTH?`, and gets it back signed. A station that gives no answer within 30
+seconds is no TinyBox, and its connection goes on in the terminal. The mailbox holds back a key it doesn't know
+(`//AUTHWAIT`) until its operator releases it; the page then shows the key's fingerprint, which the operator sees too.
+
+**The key** is an Ed25519 key. It only proves who sends: nothing is encrypted. The radio makes it when the build runs for
+the first time, from at least 8,192 samples of receive audio. Audio that hardly moves (a muted receiver, a stuck
+converter) doesn't count. The key is used only after it is stored in the settings area (key 0x1F10), since an operator
+would have to release another one. It is stored as it is, so a codeplug backup contains it. The `dev=` mark sent along
+differs between radios that hold the same key. Mail sent and mail deleted are signed one by one, with a counter.
+
+**What goes over the air.** A sync first sends the outbox, then asks with `//SYNC` for what changed since the last one, and
+says in the same line which mails were read or deleted. Texts up to 800 bytes in all come along; longer ones are fetched
+when they are opened. A line is asked for again only while the exchange gets somewhere, so an odd answer can't keep the
+radio sending. Without any answer for 2 minutes the request is given up. Nothing is sent without a connection that the
+user started. A station that calls the radio is never taken for a mailbox.
+
+| Kept | At most |
+|---|---|
+| Mails and bulletins, with 47 characters of the subject | 48, the oldest make room |
+| Their texts | 8,192 characters in all, 4,000 of one mail |
+| Outbox | 4 mails of 480 characters |
+| Chat | 24 lines of 160 characters, one board at a time |
+
+All of this is in RAM: it stays over connections, and switching the radio off clears it, the outbox too. The mailbox still
+has the mail.
+
+| Screen | Name | Keys |
+|---|---|---|
+| Start page (Packet radio, or CONTEXT on Home) | `tbc` | a digit its tile, `0` the overview of 9.3. While a station that called is connected: its callsign as the title, and only Monitor, Terminal and Disconn |
+| Connecting, login and sync | `tbc-sync` | OK goes to the mail, or stops or asks again |
+| Inbox, sent mail, outbox | `tbc-mail` | CONTEXT the next box, QUICK the mail's menu |
+| One mail or bulletin | `tbc-read` | OK replies, Left / Right the next mail, QUICK its menu |
+| A mail's menu, the chat's menu | `tbc-mail-menu`, `tbc-chat-menu` | a digit, on the page before too |
+| Write: addressee, phrases, check | `tbc-to`, `tbc-phrase`, `tbc-check` | digits pick; Left / Right changes the time or frequency of a phrase, CONTEXT its language |
+| Chat boards, the board, answer, reaction | `tbc-boards`, `tbc-chat`, `tbc-lines`, `tbc-react` | OK writes a line |
+| Stations in the board and heard | `tbc-stations` | OK writes a mail |
+| Bulletins | `tbc-rubrics`, `tbc-bulletins` | OK |
+
+A color display of at least 200 x 200 pixels shows tiles, rows of two lines and the chat as bubbles. Others show the same
+pages as lists. The phrases (`phrases[]` in `ui_tbc.c`) are in English and German, whatever the language of the menus,
+because they are for the other station. On the typing page, keys 2, 6, 7 and 8 also have the umlauts and sharp s, and
+Up / Down picks a frequent word.
+
+Host tests: `tbcTest`, `aprsRadioTestMailbox`, `uiFlowTestMailbox`.
 
 ## 10. UI
 

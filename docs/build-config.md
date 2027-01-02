@@ -116,6 +116,7 @@ below are for an STM32F4 radio.
 | `CONFIG_PACKET_TNC` | n | a setting that makes the KISS TNC transparent, for connected mode packet radio with an AX.25 stack on the computer (`docs/spec/aprs.md` 9.2). Needs APRS_RX. About 1.4 KB RAM |
 | `CONFIG_PACKET_TERM` | n (y in the `packet` variant) | the packet terminal: the radio connects to a mailbox, node or station itself, without a computer, and lists every frame on the channel (`docs/spec/aprs.md` 9.3). Needs PACKET_TNC. About 11 KB of flash and 10 KB of RAM |
 | `CONFIG_PACKET_FIRST` | n (y in the `packet` variant) | packet radio as the main use: the VFO only, Packet radio and APRS in the main menu in place of contacts, messages, recent calls, zones and channels, the packet TNC always on (`docs/spec/aprs.md` 9.4). Needs PACKET_TERM and VFO |
+| `CONFIG_PACKET_TBC` | n (y in the `packet` variant) | the mailbox client: mail, bulletins and chat of a TinyBox mailbox as pages, with a login by key (`docs/spec/aprs.md` 9.5). Needs PACKET_TERM. About 42 KB of flash and 27 KB of RAM |
 | `CONFIG_APRS_IGATE` | = APRS_RX and HOSTLINK (n where flash is short) | the iGate rules, RF to APRS-IS and messages back, with the host helper `tools/aprs_gate.py` holding the APRS-IS connection |
 | `CONFIG_DMR` | y | DMR voice: modem driver, call stack, AMBE FEC, vocoder hosting, PCM audio |
 | `CONFIG_DMR_PRIVACY` | = DMR | basic privacy (Motorola / Anytone BP) on the voice path, `core/dmr/dmrPrivacy.c` (`docs/spec/dmr-voice.md` 5) |

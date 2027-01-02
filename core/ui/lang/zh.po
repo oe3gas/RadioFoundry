@@ -959,7 +959,7 @@ msgctxt "APRS_HINT_TYPING"
 msgid "0-9 type  OK set  Back"
 msgstr "0-9 输入  OK 设定  返回"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_packet.c core/ui/ui_tbc.c
 msgctxt "HINT_0_9_PICK_BACK"
 msgid "0-9 pick  Back"
 msgstr "0-9 选  返回"
@@ -1074,12 +1074,12 @@ msgctxt "APRS_TITLE_HEARD"
 msgid "Heard"
 msgstr "收到"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c core/ui/ui_tbc.c
 msgctxt "HINT_BACK"
 msgid "Back"
 msgstr "返回"
 
-#: core/ui/ui_aprs.c core/ui/ui_packet.c
+#: core/ui/ui_aprs.c core/ui/ui_packet.c core/ui/ui_tbc.c
 msgctxt "APRS_EMPTY_NOTHING_HEARD"
 msgid "Nothing heard yet"
 msgstr "尚未收到"
@@ -1139,7 +1139,7 @@ msgctxt "APRS_LABEL_PACKETS"
 msgid "Packets"
 msgstr "数据包"
 
-#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_packet.c
+#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_packet.c core/ui/ui_tbc.c
 msgctxt "HINT_OK_CHOOSE_BACK"
 msgid "OK choose  Back"
 msgstr "OK 选  返回"
@@ -2534,7 +2534,7 @@ msgctxt "ZONE_HINT_CHANNELS"
 msgid "OK go  0-9 find  Back"
 msgstr "OK 进入  0-9 查找  返回"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_tbc.c
 msgctxt "TEXT_TOAST_FULL"
 msgid "That's the most it can hold"
 msgstr "已达上限"
@@ -5044,14 +5044,14 @@ msgctxt "CPLUG_TITLE_OLD"
 msgid "Old codeplug"
 msgstr "旧电台频率"
 
-#: core/ui/ui_packet.c
+#: core/ui/ui_packet.c core/ui/ui_tbc.c
 msgctxt "PACKET_EVENT_CONNECTED"
 msgid "Connected"
 msgstr "已连接"
 
 #: core/ui/ui_packet.c
 msgctxt "PACKET_EVENT_RESET"
-msgid "Connection set up again"
+msgid "Restarted: check last line"
 msgstr "连接已重新建立"
 
 #: core/ui/ui_packet.c
@@ -5094,7 +5094,7 @@ msgctxt "PACKET_STATE_DISCONNECTING"
 msgid "Disconnecting"
 msgstr "断开中"
 
-#: core/ui/ui_packet.c
+#: core/ui/ui_packet.c core/ui/ui_tbc.c
 msgctxt "PACKET_STATE_NOT_CONNECTED"
 msgid "Not connected"
 msgstr "未连接"
@@ -5109,12 +5109,12 @@ msgctxt "PACKET_TOAST_IN_USE"
 msgid "Disconnect first"
 msgstr "请先断开"
 
-#: core/ui/ui_packet.c
+#: core/ui/ui_packet.c core/ui/ui_tbc.c
 msgctxt "PACKET_TOAST_BAD_CALL"
 msgid "Not a callsign"
 msgstr "不是呼号"
 
-#: core/ui/ui_packet.c
+#: core/ui/ui_packet.c core/ui/ui_tbc.c
 msgctxt "PACKET_TOAST_WAIT"
 msgid "Wait: still sending"
 msgstr "请等待发送"
@@ -5134,7 +5134,7 @@ msgctxt "PACKET_BODY_FRAMES_REPEATED"
 msgid ", repeated "
 msgstr ", 重发 "
 
-#: core/ui/ui_packet.c
+#: core/ui/ui_packet.c core/ui/ui_tbc.c
 msgctxt "PACKET_TITLE_TERMINAL"
 msgid "Terminal"
 msgstr "对话"
@@ -5144,7 +5144,7 @@ msgctxt "PACKET_ROW_CONNECT"
 msgid "Connect to..."
 msgstr "连接到..."
 
-#: core/ui/ui_packet.c
+#: core/ui/ui_packet.c core/ui/ui_tbc.c
 msgctxt "PACKET_TITLE_MONITOR"
 msgid "Monitor"
 msgstr "监听"
@@ -5154,7 +5154,7 @@ msgctxt "PACKET_ROW_DISCONNECT"
 msgid "Disconnect"
 msgstr "断开"
 
-#: core/ui/ui_packet.c
+#: core/ui/ui_packet.c core/ui/ui_tbc.c
 msgctxt "PACKET_ROW_TYPE_CALL"
 msgid "Type a callsign"
 msgstr "输入呼号"
@@ -5164,7 +5164,7 @@ msgctxt "PACKET_TITLE_CALL"
 msgid "Callsign, digipeater"
 msgstr "呼号, 中继"
 
-#: core/ui/ui_packet.c
+#: core/ui/ui_packet.c core/ui/ui_tbc.c
 msgctxt "PACKET_TITLE_CONNECT"
 msgid "Connect"
 msgstr "连接"
@@ -5245,6 +5245,26 @@ msgid "Commands"
 msgstr "命令"
 
 #: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_SAY_DE"
+msgid "{0-9 send  # English  Back|0-9 send  # English}"
+msgstr "{0-9 发送  # English  返回|0-9 发送  # English}"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_SAY_EN"
+msgid "{0-9 send  # Deutsch  Back|0-9 send  # Deutsch}"
+msgstr "{0-9 发送  # Deutsch  返回|0-9 发送  # Deutsch}"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_SAY"
+msgid "0-9 send  Back"
+msgstr "0-9 发送  返回"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_TITLE_SAY"
+msgid "Send"
+msgstr "发送"
+
+#: core/ui/ui_packet.c
 msgctxt "PACKET_ROW_TYPE_NUMBER"
 msgid "Type a number"
 msgstr "输入编号"
@@ -5254,10 +5274,20 @@ msgctxt "PACKET_TITLE_NUMBER"
 msgid "Number"
 msgstr "编号"
 
+#: core/ui/ui_packet.c core/ui/ui_screens.c core/ui/ui_tbc.c
+msgctxt "PACKET_TITLE_CONNECTED"
+msgid "Connected:"
+msgstr "已连接:"
+
 #: core/ui/ui_packet.c
 msgctxt "PACKET_EMPTY_TERMINAL"
 msgid "OK: connect to a station"
 msgstr "OK: 连接台站"
+
+#: core/ui/ui_packet.c
+msgctxt "PACKET_HINT_TERMINAL_CALL"
+msgid "{OK type  * texts  Back|OK type  * texts}"
+msgstr "{OK 输入  * 文本  返回|OK 输入  * 文本}"
 
 #: core/ui/ui_packet.c
 msgctxt "PACKET_HINT_TERMINAL"
@@ -5273,6 +5303,11 @@ msgstr "OK 连接  返回"
 msgctxt "PACKET_BODY_BYTES"
 msgid " bytes: "
 msgstr " 字节: "
+
+#: core/ui/ui_packet.c core/ui/ui_tbc.c
+msgctxt "TBC_TITLE_MAIL"
+msgid "Mail"
+msgstr "信件"
 
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"
@@ -6295,6 +6330,11 @@ msgid "{Back: channel's talkgroup|Back default target}"
 msgstr "{返回：信道通话组|返回 默认目标}"
 
 #: core/ui/ui_screens.c
+msgctxt "HOME_HINT_PACKET"
+msgid "0-9 freq  # Packet  Up/Dn"
+msgstr "0-9 频率  # Packet  上/下"
+
+#: core/ui/ui_screens.c
 msgctxt "HOME_HINT_VFO"
 msgid "0-9 freq  * Quick  Up/Dn"
 msgstr "0-9 频率  * 快捷  上下"
@@ -6668,3 +6708,508 @@ msgstr "本机无法识别该区域"
 msgctxt "SHARE_ERR_OFFER_GONE"
 msgid "The offer is gone"
 msgstr "该邀请已失效"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TOAST_TERMINAL_ONLY"
+msgid "No TinyBox: use the terminal"
+msgstr "不是 TinyBox: 请用对话"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TOAST_NOT_LOGGED_IN"
+msgid "Not logged in yet"
+msgstr "尚未接入"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_SEND"
+msgid "send"
+msgstr "发送"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_CHAT"
+msgid "Chat"
+msgstr "聊天"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_BULLETINS"
+msgid "Bulletins"
+msgstr "公告"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_STATIONS"
+msgid "Stations"
+msgstr "台站"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_WRITE"
+msgid "Write"
+msgstr "写信"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_SYNC"
+msgid "Sync"
+msgstr "同步"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_DISCONN"
+msgid "Disconn"
+msgstr "断开"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_ROW_MORE"
+msgid "More"
+msgstr "更多"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_CALL"
+msgid "1-3 pick  Back"
+msgstr "1-3 选择  返回"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_HOME"
+msgid "0 more  Back"
+msgstr "0 更多  返回"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_BODY_KEY_UNSAVED"
+msgid "The radio's key can't be saved now. Trying again."
+msgstr "现在无法保存本机密钥。正在重试。"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_BODY_KEY_MAKING"
+msgid "Making the radio's key from receiver noise..."
+msgstr "正在用接收噪声制作本机密钥..."
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_BODY_KEY_WAITING"
+msgid "This radio's key is new to the mailbox. Ask its operator to release it, then press OK."
+msgstr "主机还不认识本机密钥。请联系主机台长放行, 然后按 OK。"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_BODY_REFUSED"
+msgid "The mailbox refused this radio's key."
+msgstr "主机拒绝了本机密钥。"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_ASK_AGAIN"
+msgid "OK ask again  Back"
+msgstr "OK 重试  返回"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_STEP_KEY"
+msgid "Key accepted"
+msgstr "密钥已接受"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_STEP_OUTBOX"
+msgid "Outbox sent"
+msgstr "发件已发送"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_STEP_MAIL"
+msgid "Mail fetched"
+msgstr "信件已收取"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_BODY_STOPPED"
+msgid "Stopped. "
+msgstr "已停止。 "
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_BODY_UNREAD"
+msgid "Unread mail: "
+msgstr "未读信件: "
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_BODY_NOTHING_NEW"
+msgid "Done, nothing unread"
+msgstr "完成, 无未读"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_BODY_LONG_TEXTS"
+msgid "Long texts come when you open them."
+msgstr "长信在打开时收取。"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_TO_MAIL"
+msgid "OK mail  Back"
+msgstr "OK 信件  返回"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_STOP"
+msgid "OK stop  Back"
+msgstr "OK 停止  返回"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_ROW_TYPE"
+msgid "Type it yourself"
+msgstr "自行输入"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TITLE_PHRASE"
+msgid "Phrase"
+msgstr "常用语"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_PHRASE_DE"
+msgid "# English  Back"
+msgstr "# English  返回"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_PHRASE_EN"
+msgid "# Deutsch  Back"
+msgstr "# Deutsch  返回"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_ROW_SEND"
+msgid "Send"
+msgstr "发送"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_ROW_ADD_PHRASE"
+msgid "Add a phrase"
+msgstr "加常用语"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_ROW_ADD_LINE"
+msgid "Type a line"
+msgstr "输入一行"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_ROW_UNDO_LINE"
+msgid "Delete the last line"
+msgstr "删除最后一行"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_ROW_SUBJECT"
+msgid "Subject"
+msgstr "主题"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_ROW_DISCARD"
+msgid "Discard"
+msgstr "放弃"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TOAST_NO_TEXT"
+msgid "There is no text yet"
+msgstr "还无正文"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TOAST_OUTBOX_FULL"
+msgid "The outbox is full"
+msgstr "待发信件已满"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TOAST_SENDING"
+msgid "Sending"
+msgstr "正在发送"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TOAST_KEPT"
+msgid "In the outbox until you connect"
+msgstr "连接后发送"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TOAST_DISCARDED"
+msgid "Discarded"
+msgstr "已放弃"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TITLE_CHECK"
+msgid "Check mail"
+msgstr "检查信件"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_LABEL_TO"
+msgid "To"
+msgstr "收信"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TITLE_WRITE_TO"
+msgid "Write to"
+msgstr "写信给"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TAB_INBOX"
+msgid "Inbox"
+msgstr "收件"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TAB_SENT"
+msgid "Sent"
+msgstr "已发"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TAB_OUTBOX"
+msgid "Outbox"
+msgstr "待发"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_VALUE_REFUSED"
+msgid "Refused: "
+msgstr "拒绝: "
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_VALUE_SENDING"
+msgid "sends"
+msgstr "发送中"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_VALUE_WAITING"
+msgid "waits"
+msgstr "等待"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_EMPTY_OUTBOX"
+msgid "Nothing to send"
+msgstr "无待发信件"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_EMPTY_MAIL"
+msgid "No mail here yet"
+msgstr "还无信件"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_OUTBOX"
+msgid "OK change  * new  Back"
+msgstr "OK 修改  * 新建  返回"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_MAIL"
+msgid "OK read  * menu  Back"
+msgstr "OK 读取  * 菜单  返回"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_TABS"
+msgid "OK read  # box  Back"
+msgstr "OK 读取  # 换页  返回"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TOAST_LAST_MAIL"
+msgid "That was the last one"
+msgstr "已是最后一封"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_BODY_FETCHING"
+msgid "Fetching the text: "
+msgstr "正在收取正文: "
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_BODY_TEXT_AT_BOX"
+msgid "The text is still at the mailbox: "
+msgstr "正文还在主机: "
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_READ"
+msgid "OK reply  * menu  Back"
+msgstr "OK 回复  * 菜单  返回"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_REPLY"
+msgid "Reply"
+msgstr "回复"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_DELETE"
+msgid "Delete"
+msgstr "删除"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_PREVIOUS"
+msgid "Previous"
+msgstr "上一封"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_FONT"
+msgid "Letters"
+msgstr "字号"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_NEXT"
+msgid "Next"
+msgstr "下一封"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_UNREAD"
+msgid "Unread"
+msgstr "未读"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_KEEP"
+msgid "Mark"
+msgstr "标记"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_CALL"
+msgid "Call"
+msgstr "呼叫"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TOAST_DELETED"
+msgid "Deleted"
+msgstr "已删除"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_VALUE_ON_RADIO"
+msgid " on the radio"
+msgstr " 在本机"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_EMPTY_ASKING"
+msgid "Asking the mailbox..."
+msgstr "正在询问主机..."
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_EMPTY_BULLETINS"
+msgid "No bulletins"
+msgstr "无公告"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_VALUE_IN_BOARD"
+msgid "In "
+msgstr "在 "
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_VALUE_HEARD"
+msgid "Heard "
+msgstr "收到 "
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_STATIONS"
+msgid "OK write a mail  Back"
+msgstr "OK 写信  返回"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_VALUE_HERE"
+msgid " here"
+msgstr " 人"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TITLE_BOARDS"
+msgid "Chat boards"
+msgstr "聊天室"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_EMPTY_BOARDS"
+msgid "No chat boards"
+msgstr "无聊天室"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_BOARDS"
+msgid "OK enter  Back"
+msgstr "OK 进入  返回"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_BODY_JOINING"
+msgid "Entering the board..."
+msgstr "正在进入聊天室..."
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_BODY_NO_BOARD"
+msgid "Not in a board"
+msgstr "不在聊天室"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_BODY_ANSWER"
+msgid "OK: your answer"
+msgstr "OK: 输入回复"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_BODY_WRITE"
+msgid "OK: write a line"
+msgstr "OK: 输入一行"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_EMPTY_CHAT"
+msgid "Nothing said yet"
+msgstr "还无发言"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_HINT_CHAT"
+msgid "OK write  * menu  Back"
+msgstr "OK 输入  * 菜单  返回"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_REACT"
+msgid "React"
+msgstr "表情"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_ANSWER"
+msgid "Answer"
+msgstr "回复"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_WHO"
+msgid "Who"
+msgstr "在线"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_HISTORY"
+msgid "History"
+msgstr "记录"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TILE_LEAVE"
+msgid "Leave"
+msgstr "离开"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TOAST_HISTORY"
+msgid "Asking for earlier lines"
+msgstr "正在读取更多发言"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TITLE_TO_LINE"
+msgid "To which line?"
+msgstr "回复的行?"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_REACT_GOOD"
+msgid "Thumb up"
+msgstr "好"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_REACT_SMILE"
+msgid "Smile"
+msgstr "高兴"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_REACT_HEART"
+msgid "Heart"
+msgstr "支持"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_REACT_LAUGH"
+msgid "Laugh"
+msgstr "哈哈"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_REACT_WOW"
+msgid "Wow"
+msgstr "意外"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_REACT_SAD"
+msgid "Sad"
+msgstr "不乐"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_REACT_BAD"
+msgid "Thumb down"
+msgstr "不好"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TOAST_KEY_NEW"
+msgid "The mailbox doesn't know this radio's key yet"
+msgstr "主机还不认识本机密钥"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TOAST_NEW_MAIL"
+msgid "New mail"
+msgstr "新信件"
+
+#: core/ui/ui_tbc.c
+msgctxt "TBC_TOAST_MENTIONED"
+msgid "Somebody in the chat means you"
+msgstr "聊天中有人提到你"

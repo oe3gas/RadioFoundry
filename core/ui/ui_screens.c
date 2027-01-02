@@ -563,6 +563,10 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 #endif
 	if (v->aprs_tx)
 		mw = "FM";
+#if CONFIG_PACKET_TBC
+	if (s->strip_word != NULL)
+		mw = s->strip_word;	// the mailbox a page is about
+#endif
 	int lx = gfx_text(f, x, ty, mw, sfg);
 #if CONFIG_DUAL_WATCH
 	if (s->dual.on && !v->aprs_tx && strip_fits(f, lx, rx, TR(TOP_CHIP_DUAL, "DUAL")))
@@ -653,7 +657,6 @@ void ui_draw_title(const font_t *f, int x, int y, int max_w, const char *prefix,
 		gfx_text(f, tx, y, nfit, c);
 }
 
-static const char *wrap_line(const font_t *f, const char *t, int max_w, char *line, size_t cap);
 static int wrap_lines(const font_t *f, const char *t, int max_w, int max, char lines[][64], bool preview);
 
 // An overlay's top edge (banner, two-line toast) moved up to a gap between lines of what is under it, so it never
@@ -790,7 +793,7 @@ void ui_draw_hint(const char *text, bool toast)
 		if (line != first) {
 			memcpy(first, second, sizeof first);	// the rest below may point into it, and second is reused
 		}
-		const char *rest = wrap_line(f, first, w - 2, fit, sizeof fit);
+		const char *rest = ui_wrap_line(f, first, w - 2, fit, sizeof fit);
 		int y = L->hint_y, top = y;
 		second[0] = 0;
 		if (*rest) {
@@ -2435,12 +2438,11 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
 }
 #endif
 
-static void draw_activity(const radio_view_t *v, const ui_state_t *s)
+static void draw_activity(const radio_view_t *v, const ui_state_t *s, int y)
 {
 	const ui_layout_t *L = &ui_layout;
 	const font_t *big = L->medium, *sm = L->small;
 	int w = gfx_width();
-	int y = L->activity_y;
 	bool two = L->activity_h >= big->h + sm->h;
 	if (!two)
 		big = sm;
@@ -2623,6 +2625,10 @@ static const char *home_hint(const radio_view_t *v, const ui_state_t *s)
 			TR(HOME_HINT_TALK_TARGET_CHANNEL, TEXT_ALT_OPEN "Back: channel's talkgroup"
 				TEXT_ALT_NEXT "Back default target" TEXT_ALT_CLOSE);
 #endif
+#if CONFIG_PACKET_TBC
+	if (v->vfo && s->packet_call != NULL)
+		return TR(HOME_HINT_PACKET, "0-9 freq  # Packet  Up/Dn");
+#endif
 	if (v->vfo)
 		return TR(HOME_HINT_VFO, "0-9 freq  * Quick  Up/Dn");
 	return s->home_hint != NULL ? s->home_hint : TR(HOME_HINT_MENU_QUICK, "OK Menu  * Quick");
@@ -2692,6 +2698,59 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 	gfx_text(f, 0, y, fit, v->state == RS_TX ? ui_col.tx : v->state == RS_RX ? ui_col.rx : ui_col.fg);
 }
 
+#if CONFIG_PACKET_TERM
+// A packet connection, under what the VFO or channel shows: in a frame where it and the signal line both fit, else in
+// place of the last activity. True when the activity is to be drawn too, at *y
+static bool draw_packet(const radio_view_t *v, const ui_state_t *s, int *y)
+{
+	const ui_layout_t *L = &ui_layout;
+	const font_t *sm = L->small, *big = L->large;
+	int w = gfx_width(), end = s->hints || s->toast != NULL ? L->hint_y : gfx_height();
+	bool busy = v->state != RS_IDLE || squelch_held_open(v);
+	bool line = s->packet_line != NULL && s->packet_line[0] != '\0';
+	char t[12], fit[48];
+	sbuf_t b;
+	sb_init(&b, t, sizeof t);
+	sb_mmss(&b, (s->now_ms - s->packet_up_ms) / 1000u);
+	const char *up = TR(PACKET_TITLE_CONNECTED, "Connected:");
+	color_t green = gfx_bpp() > 1 ? ui_col.rx : ui_col.fg;
+	int h = 2 * sm->h + big->h + 16, top = *y + 4;
+	if (top + h + 2 + L->medium->h + sm->h <= end) {
+		gfx_rect(2, top, w - 4, h, green);
+		gfx_rect(3, top + 1, w - 6, h - 2, green);
+		gfx_text(sm, 9, top + 5, up, green);
+		gfx_text(sm, w - 9 - gfx_text_width(sm, t), top + 5, t, ui_col.dim);
+		gfx_text(big, (w - gfx_text_width(big, s->packet_call)) / 2, top + 7 + sm->h, s->packet_call, ui_col.fg);
+		if (line) {
+			gfx_text_fit(sm, s->packet_line, w - 18, fit, sizeof fit);
+			gfx_text(sm, 9, top + 9 + sm->h + big->h, fit, gfx_bpp() > 1 ? ui_col.warn : ui_col.fg);
+		}
+		*y = top + h + 2;
+		return busy;
+	}
+	if (busy) {
+		return true;
+	}
+	int room = end - *y, rows = room / sm->h;
+	int at = *y + (room - (rows > 3 ? 3 : rows) * sm->h) / 2;
+	if (rows >= 2) {
+		int x = gfx_text(sm, 0, at, up, green);
+		if (x + gfx_text_width(sm, t) <= w) {
+			gfx_text(sm, w - gfx_text_width(sm, t), at, t, ui_col.dim);
+		}
+		at += sm->h;
+	}
+	gfx_text(sm, 0, at, s->packet_call, ui_col.fg);
+	if (rows < 2) {
+		gfx_text(sm, w - gfx_text_width(sm, t), at, t, ui_col.dim);
+	} else if (rows >= 3 && line) {
+		gfx_text_fit(sm, s->packet_line, w, fit, sizeof fit);
+		gfx_text(sm, 0, at + sm->h, fit, gfx_bpp() > 1 ? ui_col.warn : ui_col.fg);
+	}
+	return false;
+}
+#endif
+
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 {
 #if CONFIG_DUAL_WATCH
@@ -2720,7 +2779,11 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 		draw_chips(v, s);
 		if (ui_layout.sep_y >= 0)
 			gfx_hline(0, ui_layout.sep_y, gfx_width(), ui_col.line);
-		draw_activity(v, s);
+		int y = ui_layout.activity_y;
+#if CONFIG_PACKET_TERM
+		if (s->packet_call == NULL || draw_packet(v, s, &y))
+#endif
+			draw_activity(v, s, y);
 	}
 	ui_draw_banner(s);
 	ui_draw_bottom(s, home_hint(v, s));
@@ -3308,7 +3371,7 @@ static int wrap_lines(const font_t *f, const char *t, int max_w, int max, char l
 {
 	int n = 0;
 	while (*t && n < max) {
-		const char *next = wrap_line(f, t, max_w, lines[n], sizeof lines[0]);
+		const char *next = ui_wrap_line(f, t, max_w, lines[n], sizeof lines[0]);
 		if (n == max - 1 && *next) {
 			if (preview)
 				fit_end(f, t, max_w, lines[n], sizeof lines[0]);
@@ -3401,9 +3464,22 @@ static int list_bottom(const ui_state_t *s)
 	return s == NULL || s->hints || s->toast ? ui_layout.hint_y : gfx_height();
 }
 
+#if CONFIG_PACKET_TERM
+void ui_draw_text_row(const font_t *f, int x, int y, text_row_t *r, color_t c)
+{
+	gfx_text(f, x, y, r->text, c);
+	if (r->key > 0 && gfx_bpp() > 1) {
+		char after = r->text[r->key];
+		r->text[r->key] = '\0';
+		gfx_text(f, x, y, r->text, ui_col.warn);
+		r->text[r->key] = after;
+	}
+}
+#endif
+
 // One line of word-wrapped text: copies into line what fits in max_w pixels (breaking at the last space, or inside a
 // word longer than the line, never shortening), returns where the next line starts
-static const char *wrap_line(const font_t *f, const char *t, int max_w, char *line, size_t cap)
+const char *ui_wrap_line(const font_t *f, const char *t, int max_w, char *line, size_t cap)
 {
 #if CONFIG_LANG_ZH
 	// A character at a time: a CJK character may end a line as well as a space, and the width is measured on whole
@@ -3473,7 +3549,7 @@ static int wrap_text(const font_t *f, const char *t, int y, int y_end, bool draw
 {
 	char line[64];
 	while (*t && y + f->h <= y_end) {
-		const char *next = wrap_line(f, t, gfx_width(), line, sizeof line);
+		const char *next = ui_wrap_line(f, t, gfx_width(), line, sizeof line);
 		if (*next && y + 2 * f->h > y_end)
 			fit_end(f, t, gfx_width(), line, sizeof line);	// the last line that fits: never drop text silently
 		t = next;
@@ -3512,7 +3588,7 @@ int ui_draw_text_page(const radio_view_t *v, const ui_state_t *s, const char *ti
 		rows = 1;
 	int total = 0;
 	for (const char *t = text; *t; total++)
-		t = wrap_line(f, t, w, line, sizeof line);
+		t = ui_wrap_line(f, t, w, line, sizeof line);
 	int max_first = total > rows ? total - rows : 0;
 	if (*first > max_first)
 		*first = (uint16_t)max_first;
@@ -3521,7 +3597,7 @@ int ui_draw_text_page(const radio_view_t *v, const ui_state_t *s, const char *ti
 		// a label only where a line of the text starts, never on a wrapped value's next line
 		bool starts = t == text || t[-1] == '\n';
 		size_t lab = starts && labels ? label_len(t) : 0;
-		t = wrap_line(f, t, w, line, sizeof line);
+		t = ui_wrap_line(f, t, w, line, sizeof line);
 		int r = i - *first;
 		if (r < 0)
 			continue;
@@ -3641,7 +3717,7 @@ bool ui_list_body_fits(const ui_state_t *s, const ui_list_t *l)
 	for (const char *t = l->body; t != NULL && *t; y += f->h) {
 		if (y + f->h > y_end)
 			return false;
-		t = wrap_line(f, t, gfx_width(), line, sizeof line);
+		t = ui_wrap_line(f, t, gfx_width(), line, sizeof line);
 	}
 	return true;
 }

@@ -17,6 +17,7 @@
 #include "settings/settings.h"
 #if CONFIG_PACKET_TERM
 #include "packet/packet.h"
+#include "packet/packet_key.h"
 #endif
 
 #define TAIL_FLAGS	3
@@ -1138,6 +1139,9 @@ static void demod_frame(const uint8_t *frame, size_t n, void *ctx)
 
 void aprs_rx_audio(const int16_t *s, size_t n, uint32_t now_ms)
 {
+#if CONFIG_PACKET_TBC
+	packet_key_noise(s, n);
+#endif
 	aprs_s.now = now_ms;
 	for (size_t i = 0; i < n; i++) {
 		uint16_t m = (uint16_t)(s[i] < 0 ? -(int32_t)s[i] : s[i]);
@@ -1647,6 +1651,11 @@ bool aprs_host_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 		if (!ok) {
 			aprs_s.v.host_dropped++;
 		}
+#if CONFIG_PACKET_TERM
+		if (ok) {
+			packet_host(frame, n, now_ms);
+		}
+#endif
 #if CONFIG_PACKET_FIRST
 		aprs_s.pk_host = aprs_s.pk_host || ok;
 		aprs_s.pk_host_ms = ok ? now_ms : aprs_s.pk_host_ms;

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
 ## title: Packet radio
-## summary: For 1200 baud packet radio, with a terminal on the radio itself and a TNC for a computer. FM voice stays.
+## summary: For 1200 baud packet radio: TinyBox mail and chat, a terminal on the radio, and a TNC for a computer. FM voice stays.
 ## Works in the VFO. Leaves out channels, contacts and digital voice modes other than DMR.
 ##
 ## A release variant (make VARIANT=packet). FM voice, scanning, APRS, the KISS TNC and the network link to a computer
@@ -12,6 +12,8 @@
 # The packet TNC and the terminal (docs/spec/aprs.md 9.2, 9.3)
 CONFIG_PACKET_TNC ?= $(CONFIG_APRS_RX)
 CONFIG_PACKET_TERM ?= $(CONFIG_PACKET_TNC)
+# Mail, bulletins and chat of a TinyBox mailbox as pages (9.5)
+CONFIG_PACKET_TBC ?= $(CONFIG_PACKET_TERM)
 # Packet radio and APRS in the main menu, the VFO only, the packet TNC always on (9.4)
 CONFIG_PACKET_FIRST ?= $(CONFIG_PACKET_TERM)
 # Received FM audio on a computer over the same network link
